@@ -19,7 +19,7 @@ jobs:
             sudo make install   
       - uses: actions/checkout@v7
       - name: Set up JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: ${{ matrix.java }}
           distribution: 'temurin'
@@ -46,4 +46,4 @@ jobs:
 
       - name: Perform CodeQL Analysis
         if: "!contains(github.ref, 'dependabot')"      
-        uses: github/codeql-action/analyze@v4          
+        uses: github/codeql-action/analyze@v4

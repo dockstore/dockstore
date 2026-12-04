@@ -927,7 +927,7 @@
         <dependency>
             <groupId>org.jsoup</groupId>
             <artifactId>jsoup</artifactId>
-            <version>1.19.1</version>
+            <version>1.23.2</version>
         </dependency>
     </dependencies>
 
@@ -1177,7 +1177,7 @@
                 -->
                 <groupId>org.liquibase</groupId>
                 <artifactId>liquibase-maven-plugin</artifactId>
-                <version>4.30.0</version>
+                <version>5.0.4</version>
                 <configuration>
                     <driver>org.postgresql.Driver</driver>
                     <referenceDriver>org.postgresql.Driver</referenceDriver>
@@ -1188,12 +1188,11 @@
                     <url>jdbc:postgresql://localhost:5432/webservice_test</url>
                     <referenceUrl>jdbc:postgresql://localhost:5432/webservice_test_proposed</referenceUrl>
                     <changeLogFile>src/main/resources/migrations.xml</changeLogFile>
-                    <logging>info</logging>
                     <diffChangeLogFile>target/detected-migrations.xml</diffChangeLogFile>
                     <diffExcludeObjects>column:sha256</diffExcludeObjects>
                     <!-- something weird is going on, remove next line after issues at https://github.com/dockstore/dockstore/pull/6167#issuecomment-3330713937 are resolved
-                     see also https://docs.liquibase.com/oss/integration-guide/diff -->
-                    <diffTypes>Tables, views, columns, foreignkeys</diffTypes>
+                         see also https://docs.liquibase.com/oss/integration-guide/diff -->
+                    <diffTypes>foreignkeys</diffTypes>
                 </configuration>
                 <dependencies>
                     <dependency>
@@ -1305,7 +1304,7 @@
                     <!-- <inputSpec>https://raw.githubusercontent.com/dockstore/tool-registry-service-schemas/2.0.0-beta.5/src/main/resources/swagger/ga4gh-tool-discovery.yaml</inputSpec> -->
                     <!-- Change "serviceType.setVersion("2.0.1");" in ServiceInfoApiServiceImpl.java also -->
 		    <!-- note that the version of the TRS api in our fork is badly named and is not in sync with the main repo -->
-                    <inputSpec>https://raw.githubusercontent.com/dockstore/tool-registry-service-schemas/refs/tags/2.0.7-beta.3-galaxy-alias/openapi/openapi.yaml</inputSpec>
+                    <inputSpec>https://raw.githubusercontent.com/dockstore/tool-registry-service-schemas/refs/tags/2.0.7-beta.4-pagination/openapi/openapi.yaml</inputSpec>
                     <language>jaxrs-jersey</language>
                     <configOptions>
                         <dateLibrary>java11</dateLibrary>

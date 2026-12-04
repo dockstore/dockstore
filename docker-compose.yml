@@ -21,8 +21,8 @@ services:
       - xpack.graph.enabled=false
       - xpack.watcher.enabled=false
       - xpack.ml.enabled=false
-      - script.allowed_types= none
-      - script.allowed_contexts= none
+      - script.allowed_types=inline
+      - script.allowed_contexts=score
     ulimits:
       memlock:
         soft: -1
@@ -45,7 +45,7 @@ services:
     # networks:
       # - elastic
   postgres_db:
-    image: postgres:16.9
+    image: postgres:16.15
     command: postgres -c jit=off -c default_toast_compression=lz4
     container_name: postgres1
     environment:

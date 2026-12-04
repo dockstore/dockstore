@@ -19,11 +19,16 @@ import static io.dockstore.common.FixtureUtility.fixture;
 import static io.openapi.api.impl.ServiceInfoApiServiceImpl.getService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import io.dockstore.common.CommonTestUtilities;
 import io.dockstore.common.TestUtility;
+import io.dockstore.openapi.client.ApiException;
+import io.dockstore.openapi.client.api.EntriesApi;
+import io.dockstore.openapi.client.model.EntryAndVersionIds;
 import io.dockstore.openapi.client.model.FileWrapper;
 import io.dockstore.openapi.client.model.TRSService;
 import io.dockstore.openapi.client.model.Tool;
@@ -35,9 +40,12 @@ import jakarta.ws.rs.core.GenericType;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /**
  * @author dyuen
@@ -46,6 +54,7 @@ import org.junit.jupiter.api.Test;
 class GA4GHV2FinalIT extends GA4GHIT {
     private static final String API_VERSION = "ga4gh/trs/v2/";
 
+    @Override
     public String getApiVersion() {
         return API_VERSION;
     }
@@ -369,6 +378,7 @@ class GA4GHV2FinalIT extends GA4GHIT {
         assertThat(SUPPORT.getObjectMapper().writeValueAsString(responseObject)).isEqualTo(expected);
     }
 
+    @Override
     protected void assertVersion(String version) {
         assertThat(version).contains("meta_version");
         assertThat(version).contains("descriptor_type");
@@ -378,6 +388,7 @@ class GA4GHV2FinalIT extends GA4GHIT {
         assertThat(version).doesNotContain("verified-source");
     }
 
+    @Override
     protected void assertTool(String tool, boolean isTool) {
         assertThat(tool).contains("meta_version");
 
@@ -436,6 +447,46 @@ class GA4GHV2FinalIT extends GA4GHIT {
         CommonTestUtilities.dropAndCreateWithTestData(SUPPORT, false);
     }
 
+    /**
+     * Tests two response size optimizations in TRS:
+     * includeVersions=false on GET /tools and GET /tools/{id} returns tools with an empty versions array,
+     * and ToolVersion.description is only filled in by GET /tools/{id}/versions/{version_id} (it is "" everywhere else).
+     */
+    @Test
+    void testIncludeVersionsAndVersionDescription() {
+        // the test data has no version descriptions, so give every version one. Otherwise the single version check below
+        // would pass even if descriptions were never filled in, since both cases would return ""
+        final String versionDescription = "a version description";
+        testingPostgres.runUpdateStatement("update version_metadata set description = '" + versionDescription + "'");
+
+        // includeVersions=false should return the same tools as the default (includeVersions=true), just without their versions
+        List<Tool> tools = checkedResponse(baseURL + "tools").readEntity(new GenericType<>() {
+        });
+        List<Tool> toolsWithoutVersions = checkedResponse(baseURL + "tools?includeVersions=false").readEntity(new GenericType<>() {
+        });
+        assertEquals(tools.stream().map(Tool::getId).toList(), toolsWithoutVersions.stream().map(Tool::getId).toList());
+        assertTrue(toolsWithoutVersions.stream().allMatch(t -> t.getVersions().isEmpty()));
+
+        // same for a single tool, using one that has versions so that an empty versions array means they were left out
+        Tool tool = tools.stream().filter(t -> !t.getVersions().isEmpty()).findFirst().orElseThrow();
+        final String toolURL = baseURL + "tools/" + URLEncoder.encode(tool.getId(), StandardCharsets.UTF_8);
+        assertTrue(checkedResponse(toolURL + "?includeVersions=false").readEntity(Tool.class).getVersions().isEmpty());
+        assertEquals(tool.getVersions().size(), checkedResponse(toolURL + "?includeVersions=true").readEntity(Tool.class).getVersions().size());
+
+        // version descriptions can be large, so they are left out ("") wherever many versions are returned:
+        // the versions embedded in GET /tools and in GET /tools/{id}/versions
+        tool.getVersions().forEach(v -> assertEquals("", v.getDescription()));
+        List<ToolVersion> versions = checkedResponse(toolURL + "/versions").readEntity(new GenericType<>() {
+        });
+        versions.forEach(v -> assertEquals("", v.getDescription()));
+        // but the real description is returned when retrieving a single version
+        ToolVersion version = checkedResponse(toolURL + "/versions/" + URLEncoder.encode(versions.get(0).getName(), StandardCharsets.UTF_8)).readEntity(ToolVersion.class);
+        assertEquals(versionDescription, version.getDescription());
+
+        // reset DB for other tests
+        CommonTestUtilities.dropAndCreateWithTestData(SUPPORT, false);
+    }
+
     private <T> String toJson(T value) throws Exception {
         return SUPPORT.getObjectMapper().writeValueAsString(value);
     }
@@ -467,5 +518,55 @@ class GA4GHV2FinalIT extends GA4GHIT {
 
         // reset DB for other tests
         CommonTestUtilities.dropAndCreateWithTestData(SUPPORT, false);
+    }
+
+    @Test
+    void testTrsIdToDockstoreIdMapping() {
+        final long toolId = 6;
+        final long toolVersionId = 1;
+        final long workflowId = 11;
+        final String toolTrsId = "quay.io/test_org/test6";
+        final String toolTrsVersionId = toolTrsId + ":fakeName";
+        final String workflowTrsId = "#workflow/github.com/A/l";
+        final EntriesApi entriesApi = new EntriesApi(BaseIT.getAnonymousOpenAPIWebClient());
+
+        // published entries and non-hidden versions should map to their Dockstore IDs
+        EntryAndVersionIds ids = entriesApi.getEntryIdByTrsToolId(toolTrsId);
+        assertEquals(toolId, ids.getEntryId());
+        assertNull(ids.getVersionId());
+        ids = entriesApi.getEntryIdByTrsToolId(workflowTrsId);
+        assertEquals(workflowId, ids.getEntryId());
+        assertNull(ids.getVersionId());
+        ids = entriesApi.getEntryAndVersionIdsByTrsVersionId(toolTrsVersionId);
+        assertEquals(toolId, ids.getEntryId());
+        assertEquals(toolVersionId, ids.getVersionId());
+
+        // nonexistent and malformed IDs should not be found
+        assertNotFound(() -> entriesApi.getEntryIdByTrsToolId("quay.io/test_org/nonexistent"));
+        assertNotFound(() -> entriesApi.getEntryIdByTrsToolId("malformed"));
+        assertNotFound(() -> entriesApi.getEntryIdByTrsToolId(""));
+        assertNotFound(() -> entriesApi.getEntryAndVersionIdsByTrsVersionId(toolTrsId + ":nonexistent"));
+        assertNotFound(() -> entriesApi.getEntryAndVersionIdsByTrsVersionId(toolTrsId));
+
+        try {
+            // hidden versions should not be found
+            testingPostgres.runUpdateStatement("update version_metadata set hidden = true where id = " + toolVersionId);
+            assertNotFound(() -> entriesApi.getEntryAndVersionIdsByTrsVersionId(toolTrsVersionId));
+            assertEquals(toolId, entriesApi.getEntryIdByTrsToolId(toolTrsId).getEntryId());
+
+            // unpublished entries and their versions should not be found
+            testingPostgres.runUpdateStatement("update version_metadata set hidden = false where id = " + toolVersionId);
+            testingPostgres.runUpdateStatement("update tool set ispublished = false where id = " + toolId);
+            assertNotFound(() -> entriesApi.getEntryIdByTrsToolId(toolTrsId));
+            assertNotFound(() -> entriesApi.getEntryAndVersionIdsByTrsVersionId(toolTrsVersionId));
+        } finally {
+            testingPostgres.runUpdateStatement("update version_metadata set hidden = false where id = " + toolVersionId);
+            testingPostgres.runUpdateStatement("update tool set ispublished = true where id = " + toolId);
+        }
+    }
+
+    private static void assertNotFound(Executable executable) {
+        ApiException exception = assertThrows(ApiException.class, executable);
+        assertEquals(HttpStatus.SC_NOT_FOUND, exception.getCode());
     }
 }

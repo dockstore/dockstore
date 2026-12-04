@@ -93,6 +93,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.http.HttpStatus;
@@ -683,7 +684,7 @@ public abstract class AbstractWorkflowResource<T extends Workflow> implements So
      * if the repository has not changed since the push occurred.
      */
     private String getCurrentHash(GitHubSourceCodeRepo repo, String repository, String reference) {
-        if (StringUtils.startsWith(reference, "refs/tags/")) {
+        if (Strings.CS.startsWith(reference, "refs/tags/")) {
             return repo.getHash(repository, reference);
         } else {
             return repo.getCommitID(repository, reference);
@@ -951,7 +952,7 @@ public abstract class AbstractWorkflowResource<T extends Workflow> implements So
     /**
      * Convert the specified workflow information into an identifying string that can be shown to the end user (in the app logs, exception messages, etc).
      * @param workflowType type of the workflow
-     * @param workflowish description of the workflow
+     * @param workflow description of the workflow
      * @return string describing the workflow
      */
     private String computeWorkflowPhrase(Class<?> workflowType, Workflowish workflow) {
@@ -1025,9 +1026,7 @@ public abstract class AbstractWorkflowResource<T extends Workflow> implements So
             }
             long workflowId = workflowDAO.create(workflowToUpdate);
             workflowToUpdate = workflowDAO.findById(workflowId);
-            if (LOG.isInfoEnabled()) {
-                LOG.info("Workflow {} has been created.", Utilities.cleanForLogging(dockstoreWorkflowPath));
-            }
+            LOG.atInfo().log(() -> "Workflow " + Utilities.cleanForLogging(dockstoreWorkflowPath) + " has been created.");
         } else {
             workflowToUpdate = existingWorkflow.get();
             gitHubSourceCodeRepo.updateWorkflowInfo(workflowToUpdate, repository); // Update info that can change between GitHub releases
@@ -1231,10 +1230,8 @@ public abstract class AbstractWorkflowResource<T extends Workflow> implements So
 
             Instant endTime = Instant.now();
             long timeElasped = Duration.between(startTime, endTime).toSeconds();
-            if (LOG.isInfoEnabled()) {
-                LOG.info(
-                    "Processing .dockstore.yml workflow version {} for repo: {} took {} seconds", Utilities.cleanForLogging(gitReference), Utilities.cleanForLogging(repository), timeElasped);
-            }
+            LOG.atInfo().log(() -> "Processing .dockstore.yml workflow version " + Utilities.cleanForLogging(gitReference) + " for repo: " + Utilities.cleanForLogging(repository) + " took "
+                + timeElasped + " seconds");
 
             return updatedWorkflowVersion;
 

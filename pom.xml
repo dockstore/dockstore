@@ -32,7 +32,7 @@
         <github.url>scm:git:git@github.com:dockstore/dockstore.git</github.url>
 
         <!-- the following properties set sane defaults when no revision properties are set from the command-line -->
-        <revision>1.20</revision>
+        <revision>1.21</revision>
         <changelist>.0-SNAPSHOT</changelist>
 
         <!--
@@ -44,7 +44,7 @@
         <swagger-annotations-version>1.6.5</swagger-annotations-version>
         <openapi-annotations-version>2.2.9</openapi-annotations-version>
         <!-- Used for liquibase maven plugin. Somehow use version from bom-internal instead -->
-        <postgresql.version>42.4.4</postgresql.version>
+        <postgresql.version>42.7.13</postgresql.version>
         <maven-surefire.version>3.5.3</maven-surefire.version>
         <maven-failsafe.version>3.5.3</maven-failsafe.version>
         <maven-java.version>21</maven-java.version>
@@ -86,13 +86,26 @@
             <name>broad-dependencies.oicr.on.ca</name>
             <url>https://artifacts.oicr.on.ca/artifactory/broad-dependencies</url>
         </repository>
-        <!-- broad -->
+        <!-- broad: cromwell POMs declare these ids at the retired broadinstitute.jfrog.io, which now serves an HTML page
+             that gets cached in place of missing POMs. Point "Broad Artifactory" at the current Broad registry and
+             disable "Broad Artifactory Snapshots" so neither id is used at its old location -->
         <repository>
-            <id>artifactory.broadinstitute.org</id>
-            <name>artifactory.broadinstitute.org</name>
+            <id>Broad Artifactory</id>
+            <name>Broad Artifactory</name>
             <url>https://us-central1-maven.pkg.dev/dsp-artifact-registry/libs-release/</url>
             <releases>
                 <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>Broad Artifactory Snapshots</id>
+            <name>Broad Artifactory Snapshots</name>
+            <url>https://us-central1-maven.pkg.dev/dsp-artifact-registry/libs-release/</url>
+            <releases>
+                <enabled>false</enabled>
             </releases>
             <snapshots>
                 <enabled>false</enabled>

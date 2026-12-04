@@ -19,17 +19,21 @@ import static io.dockstore.common.FixtureUtility.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import io.dockstore.common.CommonTestUtilities;
 import io.dockstore.common.TestUtility;
+import io.dockstore.openapi.client.model.ToolClass;
+import io.dockstore.openapi.client.model.ToolDockerfile;
+import io.dockstore.openapi.client.model.ToolTestsV1;
+import io.dockstore.openapi.client.model.ToolV1;
+import io.dockstore.openapi.client.model.ToolVersionV1;
+// MetadataV1 has no openapi.yaml-side response schema for /api/ga4gh/v1/metadata (it's declared as an
+// untyped `content: application/json: {}` there, vs. a concrete `$ref: MetadataV1` in swagger.yaml), so
+// the openapi-generated client has no typed model for it; testMetadata() below must keep using the swagger client's model.
 import io.swagger.client.model.MetadataV1;
-import io.swagger.client.model.ToolClass;
-import io.swagger.client.model.ToolDockerfile;
-import io.swagger.client.model.ToolTestsV1;
-import io.swagger.client.model.ToolV1;
-import io.swagger.client.model.ToolVersionV1;
 import io.swagger.model.ToolDescriptor;
 import jakarta.ws.rs.core.GenericType;
 import jakarta.ws.rs.core.MultivaluedHashMap;
@@ -46,6 +50,7 @@ import org.junit.jupiter.api.Test;
 class GA4GHV1IT extends GA4GHIT {
     private static final String API_VERSION = "api/ga4gh/v1/";
 
+    @Override
     public String getApiVersion() {
         return API_VERSION;
     }
@@ -107,6 +112,9 @@ class GA4GHV1IT extends GA4GHIT {
     @Override
     void testToolsIdVersions() throws Exception {
         Response response = checkedResponse(baseURL + "tools/quay.io%2Ftest_org%2Ftest6/versions");
+        // this endpoint does not page, so all versions are returned without paging headers
+        assertNull(response.getHeaderString("next_page"));
+        assertNull(response.getHeaderString("last_page"));
         List<ToolVersionV1> responseObject = response.readEntity(new GenericType<List<ToolVersionV1>>() {
         });
         assertVersion(SUPPORT.getObjectMapper().writeValueAsString(responseObject));
