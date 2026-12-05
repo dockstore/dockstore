@@ -195,18 +195,35 @@ class ExtendedTRSApiIT extends BaseIT {
         // Update AI topic
         extendedGa4GhApi.updateAITopic(updateAITopicRequest, versionName, trsId);
 
-        // Should no longer be an AI topic candidate because it has a topic
+        // Should no longer be an AI topic candidate because it has an AI topic
         aiTopicCandidates = extendedGa4GhApi.getAITopicCandidates(null, null);
         assertTrue(aiTopicCandidates.isEmpty());
         checkXTotalCountHeader(extendedGa4GhApi, 0);
 
-        // Remove the AI topic and give it a manual topic. It should not be an AI candidate because it has a topic
-        testingPostgres.runUpdateStatement("update workflow set topicmanual = 'Manual topic' where id = " + workflow.getId());
-        testingPostgres.runUpdateStatement("update workflow set topicAI = null where id = " + workflow.getId());
+        // Remove the AI topic and give it an automatic topic. It should be an AI candidate because it has no manual or AI topic
+        testingPostgres.runUpdateStatement("update workflow set topicautomatic = 'Automatic topic', topicAI = null where id = " + workflow.getId());
         workflow = workflowsApi.getWorkflow(workflow.getId(), null);
-        assertNotNull(workflow.getTopicManual());
-        assertNull(workflow.getTopicAutomatic());
+        assertNull(workflow.getTopicManual());
+        assertNotNull(workflow.getTopicAutomatic());
         assertNull(workflow.getTopicAI());
+        aiTopicCandidates = extendedGa4GhApi.getAITopicCandidates(null, null);
+        assertEquals(1, aiTopicCandidates.size());
+        checkXTotalCountHeader(extendedGa4GhApi, 1);
+
+        // Give it a manual topic. It should not be an AI candidate because it has a manual topic
+        testingPostgres.runUpdateStatement("update workflow set topicmanual = 'Manual topic' where id = " + workflow.getId());
+        aiTopicCandidates = extendedGa4GhApi.getAITopicCandidates(null, null);
+        assertTrue(aiTopicCandidates.isEmpty());
+        checkXTotalCountHeader(extendedGa4GhApi, 0);
+
+        // Remove the manual topic. It should be an AI candidate again
+        testingPostgres.runUpdateStatement("update workflow set topicmanual = null where id = " + workflow.getId());
+        aiTopicCandidates = extendedGa4GhApi.getAITopicCandidates(null, null);
+        assertEquals(1, aiTopicCandidates.size());
+        checkXTotalCountHeader(extendedGa4GhApi, 1);
+
+        // Archived workflow should not be an AI topic candidate
+        testingPostgres.runUpdateStatement("update workflow set archived = true where id = " + workflow.getId());
         aiTopicCandidates = extendedGa4GhApi.getAITopicCandidates(null, null);
         assertTrue(aiTopicCandidates.isEmpty());
         checkXTotalCountHeader(extendedGa4GhApi, 0);
@@ -305,13 +322,25 @@ class ExtendedTRSApiIT extends BaseIT {
         assertTrue(testingPostgres.runSelectStatement("select aitopicprocessed from version_metadata join workflowversion on workflowversion.name = '" + versionName + "' and workflowversion.parentid = " + workflow.getId() + " and workflowversion.id = version_metadata.id", Boolean.class));
         workflow = workflowsApi.getWorkflow(workflow.getId(), null);
         assertEquals(aiTopic, workflow.getTopicAI());
-        assertEquals(TopicSelectionEnum.AUTOMATIC, workflow.getTopicSelection()); // Topic selection is unchanged because an automatic topic exists
+        assertEquals(TopicSelectionEnum.AI, workflow.getTopicSelection()); // AI topic is preferred over the automatic topic when there was no previous AI topic
 
-        // Set topic automatic to null and update AI topic again. The topic selection should automatically be AI
-        testingPostgres.runUpdateStatement("update workflow set topicautomatic = null where id = " + workflow.getId());
+        // Select the automatic topic and update AI topic again. The topic selection should be unchanged because there was a previous AI topic
+        testingPostgres.runUpdateStatement("update workflow set topicselection = 'AUTOMATIC' where id = " + workflow.getId());
+        extendedGa4GhApi.updateAITopic(updateAITopicRequest, versionName, trsId);
+        workflow = workflowsApi.getWorkflow(workflow.getId(), null);
+        assertEquals(TopicSelectionEnum.AUTOMATIC, workflow.getTopicSelection());
+
+        // Select the manual topic, which is empty, and update AI topic again. The topic selection should be AI because there is no topic
+        testingPostgres.runUpdateStatement("update workflow set topicselection = 'MANUAL' where id = " + workflow.getId());
         extendedGa4GhApi.updateAITopic(updateAITopicRequest, versionName, trsId);
         workflow = workflowsApi.getWorkflow(workflow.getId(), null);
         assertEquals(TopicSelectionEnum.AI, workflow.getTopicSelection());
+
+        // Select a non-empty manual topic and update AI topic again. The topic selection should be unchanged
+        testingPostgres.runUpdateStatement("update workflow set topicmanual = 'Manual topic', topicselection = 'MANUAL' where id = " + workflow.getId());
+        extendedGa4GhApi.updateAITopic(updateAITopicRequest, versionName, trsId);
+        workflow = workflowsApi.getWorkflow(workflow.getId(), null);
+        assertEquals(TopicSelectionEnum.MANUAL, workflow.getTopicSelection());
         assertFalse(workflow.isApprovedAITopic(), "Should be false because the user didn't approve the AI topic");
 
         // User approves AI topic

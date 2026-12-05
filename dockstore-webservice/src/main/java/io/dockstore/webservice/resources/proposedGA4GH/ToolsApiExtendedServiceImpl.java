@@ -726,13 +726,16 @@ public class ToolsApiExtendedServiceImpl extends ToolsExtendedApiService {
         Version<?> versionReturned = getVersion(entry, version).orElseThrow(
             () -> new CustomWebApplicationException(VERSION_NOT_FOUND_ERROR, HttpStatus.SC_NOT_FOUND));
 
-        if (entry.getTopicAI() != null && !entry.getTopicAI().equals(updateAITopicRequest.getAiTopic())) {
+        final String previousAITopic = entry.getTopicAI();
+        final boolean hadTopic = StringUtils.isNotEmpty(entry.getTopic());
+        if (previousAITopic != null && !previousAITopic.equals(updateAITopicRequest.getAiTopic())) {
             entry.setApprovedAITopic(false); // Topic has changed and user needs to review and approve it again
         }
         entry.setTopicAI(updateAITopicRequest.getAiTopic());
         versionReturned.setAiTopicProcessed(true);
-        // Set topic selection to AI if the manual and automatic topics are empty
-        if (StringUtils.isEmpty(entry.getTopicManual()) && StringUtils.isEmpty(entry.getTopicAutomatic())) {
+        // Prefer the AI topic: select it if there was no topic, or if the automatic topic was selected and there was no previous AI topic
+        if (StringUtils.isNotEmpty(entry.getTopicAI())
+                && (!hadTopic || (entry.getTopicSelection() == TopicSelection.AUTOMATIC && StringUtils.isEmpty(previousAITopic)))) {
             entry.setTopicSelection(TopicSelection.AI);
         }
         PublicStateManager.getInstance().handleIndexUpdate(entry, StateManagerMode.UPDATE);
@@ -760,9 +763,9 @@ public class ToolsApiExtendedServiceImpl extends ToolsExtendedApiService {
 
     @Override
     public Response getAITopicCandidates(int offset, int limit) {
-        // Get published entries that don't have any topics
-        List<Entry> entriesWithNoTopics = workflowDAO.getPublishedEntriesWithNoTopics(offset, limit);
-        List<EntryLiteAndVersionName> aiTopicCandidates = entriesWithNoTopics.stream()
+        // Get published, non-archived entries that don't have a manual or AI topic
+        List<Entry> candidateEntries = workflowDAO.getAITopicCandidates(offset, limit);
+        List<EntryLiteAndVersionName> aiTopicCandidates = candidateEntries.stream()
                 .map(entry -> {
                     EntryLite entryLite = entry.createEntryLite();
                     String versionCandidateName = EntryVersionHelper.determineRepresentativeVersion(entry)
@@ -772,7 +775,7 @@ public class ToolsApiExtendedServiceImpl extends ToolsExtendedApiService {
                 })
                 .toList();
 
-        long totalCount = workflowDAO.countPublishedEntriesWithNoTopics();
+        long totalCount = workflowDAO.countAITopicCandidates();
         return Response.ok(aiTopicCandidates).header(X_TOTAL_COUNT, totalCount).build();
     }
 

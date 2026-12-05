@@ -446,15 +446,15 @@ public abstract class EntryDAO<T extends Entry> extends AbstractDockstoreDAO<T> 
         return map;
     }
 
-    public List<Entry> getPublishedEntriesWithNoTopics(int offset, int limit) {
-        return this.currentSession().createNamedQuery(Entry.GET_PUBLISHED_ENTRIES_WITH_NO_TOPICS, Entry.class)
+    public List<Entry> getAITopicCandidates(int offset, int limit) {
+        return this.currentSession().createNamedQuery(Entry.GET_AI_TOPIC_CANDIDATES, Entry.class)
                 .setFirstResult(offset)
                 .setMaxResults(limit)
                 .list();
     }
 
-    public long countPublishedEntriesWithNoTopics() {
-        return this.currentSession().createNamedQuery(Entry.COUNT_PUBLISHED_ENTRIES_WITH_NO_TOPICS, Long.class).getSingleResult();
+    public long countAITopicCandidates() {
+        return this.currentSession().createNamedQuery(Entry.COUNT_AI_TOPIC_CANDIDATES, Long.class).getSingleResult();
     }
 
     public List<Entry> findEntriesToCategorize(Timestamp cutoff, int offset, int limit) {

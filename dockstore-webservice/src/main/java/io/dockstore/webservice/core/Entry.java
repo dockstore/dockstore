@@ -140,8 +140,8 @@ import org.hibernate.annotations.UpdateTimestamp;
             + "where KEY(v.metricsByPlatform) != io.dockstore.common.Partner.ALL and value(v.metricsByPlatform).executionStatusCount is not null and v.parent.id in (:entryIds) group by v.parent.id, key(v.metricsByPlatform)"),
     @NamedQuery(name = ENTRY_GET_VALIDATION_METRIC_PARTNERS, query = "select new io.dockstore.webservice.core.Entry$EntryIdAndPartner(v.parent.id, KEY(v.metricsByPlatform)) from Version v "
             + "where KEY(v.metricsByPlatform) != io.dockstore.common.Partner.ALL and value(v.metricsByPlatform).validationStatus is not null and v.parent.id in (:entryIds) group by v.parent.id, key(v.metricsByPlatform)"),
-    @NamedQuery(name = Entry.GET_PUBLISHED_ENTRIES_WITH_NO_TOPICS, query = "SELECT e FROM Entry e WHERE e.isPublished = TRUE AND e.archived = false AND e.topicManual IS NULL AND e.topicAutomatic IS NULL AND e.topicAI IS NULL"),
-    @NamedQuery(name = Entry.COUNT_PUBLISHED_ENTRIES_WITH_NO_TOPICS, query = "SELECT COUNT(e.id) FROM Entry e WHERE e.isPublished = TRUE AND e.archived = false AND e.topicManual IS NULL AND e.topicAutomatic IS NULL AND e.topicAI IS NULL"),
+    @NamedQuery(name = Entry.GET_AI_TOPIC_CANDIDATES, query = "SELECT e FROM Entry e WHERE e.isPublished = TRUE AND e.archived = false AND e.topicManual IS NULL AND e.topicAI IS NULL"),
+    @NamedQuery(name = Entry.COUNT_AI_TOPIC_CANDIDATES, query = "SELECT COUNT(e.id) FROM Entry e WHERE e.isPublished = TRUE AND e.archived = false AND e.topicManual IS NULL AND e.topicAI IS NULL"),
     @NamedQuery(name = Entry.FIND_ENTRIES_TO_CATEGORIZE, query = "SELECT e FROM Entry e JOIN e.entryMetadata m WHERE e.isPublished = TRUE AND (m.lastCategorizedDate IS NULL OR (e.dbUpdateDate > m.lastCategorizedDate AND m.lastCategorizedDate < :cutoff)) AND EXISTS (SELECT 1 FROM Version v WHERE v.parent = e AND v.versionMetadata.hidden = FALSE AND v.valid = TRUE) ORDER BY m.lastCategorizedDate ASC NULLS FIRST, e.id ASC"),
     @NamedQuery(name = Entry.COUNT_ENTRIES_TO_CATEGORIZE, query = "SELECT COUNT(e.id) FROM Entry e JOIN e.entryMetadata m WHERE e.isPublished = TRUE AND (m.lastCategorizedDate IS NULL OR (e.dbUpdateDate > m.lastCategorizedDate AND m.lastCategorizedDate < :cutoff)) AND EXISTS (SELECT 1 FROM Version v WHERE v.parent = e AND v.versionMetadata.hidden = FALSE AND v.valid = TRUE)"),
     @NamedQuery(name = Entry.FIND_PUBLISHED_ENTRIES, query = "SELECT e FROM Entry e WHERE e.isPublished = TRUE ORDER BY e.id"),
@@ -166,8 +166,8 @@ public abstract class Entry<S extends Entry, T extends Version> implements Compa
 
     public static final String ENTRY_GET_EXECUTION_METRIC_PARTNERS = "Entry.getExecutionMetricsPartners";
     public static final String ENTRY_GET_VALIDATION_METRIC_PARTNERS = "Entry.getValidationMetricsPartners";
-    public static final String GET_PUBLISHED_ENTRIES_WITH_NO_TOPICS = "Entry.getPublishedEntriesWithNoTopics";
-    public static final String COUNT_PUBLISHED_ENTRIES_WITH_NO_TOPICS = "Entry.countPublishedEntriesWithNoTopics";
+    public static final String GET_AI_TOPIC_CANDIDATES = "Entry.getAITopicCandidates";
+    public static final String COUNT_AI_TOPIC_CANDIDATES = "Entry.countAITopicCandidates";
     public static final String FIND_ENTRIES_TO_CATEGORIZE = "Entry.findEntriesToCategorize";
     public static final String COUNT_ENTRIES_TO_CATEGORIZE = "Entry.countEntriesToCategorize";
     public static final String FIND_PUBLISHED_ENTRIES = "Entry.findPublishedEntries";
