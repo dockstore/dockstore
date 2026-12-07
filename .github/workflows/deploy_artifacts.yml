@@ -66,6 +66,7 @@ jobs:
           java-version: '21.0.10+7.0.LTS'
           distribution: 'temurin'
 
+      - uses: ./.github/actions/setup-mvnw
       - name: Build
         run: ./mvnw -B clean install -DskipTests
 

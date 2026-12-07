@@ -35,6 +35,7 @@ jobs:
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             ${{ runner.os }}-maven-
+      - uses: ./.github/actions/setup-mvnw
       - name: Build with mvnw
         run: ./mvnw clean install
 
