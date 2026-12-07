@@ -57,8 +57,14 @@ RUN apt-get purge -y -- \
 
 # healthcheck relies on curl, curl relies on part of ssh
 # Install aide, file integrity verification
+# Also verify curl and libcurl4 are at least the version fixing the curl CVEs in
+# SEAB-6991 and SEAB-7778 (latest: CVE-2026-92388 and CVE-2026-86414). This fails
+# the build loudly if a cached/older archive would otherwise leave a vulnerable
+# version in place instead of silently shipping it.
 RUN apt update && \
      apt install curl cron aide aide-common -y --no-install-recommends && \
+     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' curl)" ge 7.81.0-1ubuntu1.30 && \
+     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libcurl4)" ge 7.81.0-1ubuntu1.30 && \
      aideinit && \
      apt-get clean && \
      rm -rf /var/lib/apt/lists/*
