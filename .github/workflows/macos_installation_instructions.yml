@@ -22,6 +22,9 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - uses: ./dockstore/.github/actions/setup-mvnw
+        with:
+          directory: dockstore
       - run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
       - run: git || true
       - run: git config --global user.email "you@example.com";git config --global user.name "Your Name"
@@ -31,9 +34,6 @@ jobs:
       - run: brew install git-secrets
       - run: brew install wget
       - run: brew install jq
-      - uses: ./dockstore/.github/actions/setup-mvnw
-        with:
-          directory: dockstore
       - run: ./mvnw clean install
         working-directory: dockstore
       - run: npm ci --legacy-peer-deps
