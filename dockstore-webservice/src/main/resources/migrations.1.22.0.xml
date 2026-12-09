@@ -1,0 +1,80 @@
+<?xml version="1.1" encoding="UTF-8" standalone="no"?>
+<!--
+  ~    Copyright 2026 OICR and UCSC
+  ~
+  ~    Licensed under the Apache License, Version 2.0 (the "License");
+  ~    you may not use this file except in compliance with the License.
+  ~    You may obtain a copy of the License at
+  ~
+  ~        http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~    Unless required by applicable law or agreed to in writing, software
+  ~    distributed under the License is distributed on an "AS IS" BASIS,
+  ~    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~    See the License for the specific language governing permissions and
+  ~    limitations under the License.
+  -->
+
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd"
+                   context="1.22.0">
+    <changeSet author="svonworl" id="add_missing_indexes">
+        <!-- Paging through lambda events by organization or user, newest first -->
+        <createIndex indexName="lambdaevent_organization_dbcreatedate_id_index" tableName="lambdaevent">
+            <column name="organization"/>
+            <column name="dbcreatedate"/>
+            <column name="id"/>
+        </createIndex>
+        <sql dbms="postgresql">CREATE INDEX lambdaevent_userid_dbcreatedate_id_index ON lambdaevent USING btree (userid, dbcreatedate, id) WHERE userid IS NOT NULL;</sql>
+
+        <!-- Finding, counting, and deleting events by organization, initiator, or entry, newest first -->
+        <sql dbms="postgresql">CREATE INDEX event_organizationid_id_index ON event USING btree (organizationid, id) WHERE organizationid IS NOT NULL;</sql>
+        <sql dbms="postgresql">CREATE INDEX event_workflowid_id_index ON event USING btree (workflowid, id) WHERE workflowid IS NOT NULL;</sql>
+        <sql dbms="postgresql">CREATE INDEX event_toolid_id_index ON event USING btree (toolid, id) WHERE toolid IS NOT NULL;</sql>
+        <sql dbms="postgresql">CREATE INDEX event_apptoolid_id_index ON event USING btree (apptoolid, id) WHERE apptoolid IS NOT NULL;</sql>
+        <sql dbms="postgresql">CREATE INDEX event_notebookid_id_index ON event USING btree (notebookid, id) WHERE notebookid IS NOT NULL;</sql>
+        <sql dbms="postgresql">CREATE INDEX event_serviceid_id_index ON event USING btree (serviceid, id) WHERE serviceid IS NOT NULL;</sql>
+        <createIndex indexName="event_initiatoruserid_id_index" tableName="event">
+            <column name="initiatoruserid"/>
+            <column name="id"/>
+        </createIndex>
+
+        <!-- Loading the collections of a version or entry -->
+        <createIndex indexName="parsed_information_version_metadata_id_index" tableName="parsed_information">
+            <column name="version_metadata_id"/>
+        </createIndex>
+        <createIndex indexName="author_versionid_index" tableName="author">
+            <column name="versionid"/>
+        </createIndex>
+        <createIndex indexName="user_entry_entryid_index" tableName="user_entry">
+            <column name="entryid"/>
+        </createIndex>
+        <createIndex indexName="starred_entryid_index" tableName="starred">
+            <column name="entryid"/>
+        </createIndex>
+
+        <!-- Finding the collections and categories that contain an entry -->
+        <createIndex indexName="collection_entry_version_entry_id_index" tableName="collection_entry_version">
+            <column name="entry_id"/>
+        </createIndex>
+
+        <!-- Finding the versions that have metrics to aggregate -->
+        <sql dbms="postgresql">CREATE INDEX version_metadata_metrics_submitted_index ON version_metadata USING btree (id) WHERE latestmetricssubmissiondate IS NOT NULL;</sql>
+
+        <!-- Finding workflows by case-insensitive organization -->
+        <sql dbms="postgresql">CREATE INDEX workflow_lower_organization_index ON workflow USING btree (lower(organization));</sql>
+
+        <!-- Checking the foreign key when a histogram metric is deleted -->
+        <createIndex indexName="metrics_by_status_executiontimehistogramid_index" tableName="metrics_by_status">
+            <column name="executiontimehistogramid"/>
+        </createIndex>
+
+        <!-- Authenticating by token content and finding the tokens of a user -->
+        <createIndex indexName="token_content_index" tableName="token">
+            <column name="content"/>
+        </createIndex>
+        <createIndex indexName="token_userid_index" tableName="token">
+            <column name="userid"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>
