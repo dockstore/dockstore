@@ -27,6 +27,14 @@
         </createIndex>
         <sql dbms="postgresql">CREATE INDEX lambdaevent_userid_dbcreatedate_id_index ON lambdaevent USING btree (userid, dbcreatedate, id) WHERE userid IS NOT NULL;</sql>
 
+        <!-- Finding the latest lambda event of a repository, and counting lambda events by repository -->
+        <createIndex indexName="lambdaevent_organization_repository_dbcreatedate_id_index" tableName="lambdaevent">
+            <column name="organization"/>
+            <column name="repository"/>
+            <column name="dbcreatedate"/>
+            <column name="id"/>
+        </createIndex>
+
         <!-- Finding, counting, and deleting events by organization, initiator, or entry, newest first -->
         <sql dbms="postgresql">CREATE INDEX event_organizationid_id_index ON event USING btree (organizationid, id) WHERE organizationid IS NOT NULL;</sql>
         <sql dbms="postgresql">CREATE INDEX event_workflowid_id_index ON event USING btree (workflowid, id) WHERE workflowid IS NOT NULL;</sql>
