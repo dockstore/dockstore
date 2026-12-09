@@ -42,6 +42,9 @@
         <sql dbms="postgresql">CREATE INDEX event_apptoolid_id_index ON event USING btree (apptoolid, id) WHERE apptoolid IS NOT NULL;</sql>
         <sql dbms="postgresql">CREATE INDEX event_notebookid_id_index ON event USING btree (notebookid, id) WHERE notebookid IS NOT NULL;</sql>
         <sql dbms="postgresql">CREATE INDEX event_serviceid_id_index ON event USING btree (serviceid, id) WHERE serviceid IS NOT NULL;</sql>
+        <sql dbms="postgresql">CREATE INDEX event_userid_id_index ON event USING btree (userid, id) WHERE userid IS NOT NULL;</sql>
+        <sql dbms="postgresql">CREATE INDEX event_collectionid_id_index ON event USING btree (collectionid, id) WHERE collectionid IS NOT NULL;</sql>
+        <sql dbms="postgresql">CREATE INDEX event_categoryid_id_index ON event USING btree (categoryid, id) WHERE categoryid IS NOT NULL;</sql>
         <createIndex indexName="event_initiatoruserid_id_index" tableName="event">
             <column name="initiatoruserid"/>
             <column name="id"/>
