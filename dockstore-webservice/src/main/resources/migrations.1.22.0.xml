@@ -58,6 +58,11 @@
             <column name="entry_id"/>
         </createIndex>
 
+        <!-- Loading, counting, and deleting the entries of a collection -->
+        <createIndex indexName="collection_entry_version_collection_id_index" tableName="collection_entry_version">
+            <column name="collection_id"/>
+        </createIndex>
+
         <!-- Finding the versions that have metrics to aggregate -->
         <sql dbms="postgresql">CREATE INDEX version_metadata_metrics_submitted_index ON version_metadata USING btree (id) WHERE latestmetricssubmissiondate IS NOT NULL;</sql>
 
