@@ -31,7 +31,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.google.common.base.MoreObjects;
 import com.google.common.base.Splitter;
-import com.google.common.collect.Maps;
 import io.dockstore.common.DescriptorLanguage;
 import io.dockstore.webservice.CustomWebApplicationException;
 import io.dockstore.webservice.DockstoreWebserviceConfiguration;
@@ -418,16 +417,16 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
         // note, there's a subtle change in definition here, TRS uses offset to indicate the page number, JPA uses index in the result set
         int startIndex = startIndex(offsetInteger, actualLimit);
 
-        final List<Long> entryIds = new ArrayList<>();
+        final List<Entry<?, ?>> all = new ArrayList<>();
         NumberOfEntityTypes numEntries;
         try {
-            numEntries = getEntries(entryIds, id, alias, toolClass, descriptorType == null ? null : descriptorType.toString(), registry, organization, name, toolname, description, author, checker, user, actualLimit,
+            numEntries = getEntries(all, id, alias, toolClass, descriptorType == null ? null : descriptorType.toString(), registry, organization, name, toolname, description, author, checker, user, actualLimit,
                 startIndex);
         } catch (UnsupportedEncodingException | IllegalArgumentException e) {
             return BAD_DECODE_REGISTRY_RESPONSE;
         }
 
-        final List<io.openapi.model.Tool> results = convertEntriesToTools(entryIds, withVersions);
+        final List<io.openapi.model.Tool> results = convertEntriesToTools(all, withVersions);
 
         return buildPagedResponse(results, numEntries.sum(), offset, offsetInteger, startIndex, actualLimit, value);
     }
@@ -435,23 +434,18 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
     /**
      * Convert the specified entries to TRS tools.
      *
-     * @param entryIds ids of the entries to convert
+     * @param entries the entries to convert, which must be attached to the current session, so that hibernate can batch the loading of their associations
      * @param withVersions whether the tools should include their versions
-     * @return the tools, in the same order as the ids
+     * @return the tools, in the same order as the entries
      */
-    private List<io.openapi.model.Tool> convertEntriesToTools(List<Long> entryIds, boolean withVersions) {
-        // clear the session, so that the entries are loaded afresh
-        sessionFactory.getCurrentSession().clear();
-        // load the entries together, so that hibernate can batch the loading of their associations
-        final Map<Long, Entry> idToEntry = Maps.uniqueIndex(toolDAO.getGenericEntriesByIds(entryIds), Entry::getId);
+    private List<io.openapi.model.Tool> convertEntriesToTools(List<Entry<?, ?>> entries, boolean withVersions) {
+        final List<Long> entryIds = entries.stream().map(Entry::getId).toList();
         // retrieve the file types separately, to avoid loading the content of every source file
         final Map<Long, List<DescriptorLanguage.FileType>> versionIdToFileTypes = withVersions ? fileDAO.findFileTypesByEntryIds(entryIds) : Map.of();
         // an empty list of versions to convert avoids loading versions at all
         final List<Version<?>> versionsToConvert = withVersions ? null : List.of();
 
-        return entryIds.stream()
-            .map(idToEntry::get)
-            .filter(Objects::nonNull)
+        return entries.stream()
             .map(entry -> ToolsImplCommon.convertEntryToTool(entry, config, false, versionsToConvert, versionIdToFileTypes))
             .filter(Objects::nonNull)
             .toList();
@@ -563,7 +557,7 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
      * @throws UnsupportedEncodingException
      */
     @SuppressWarnings("checkstyle:ParameterNumber")
-    private NumberOfEntityTypes getEntries(List<Long> all, String id, String alias, String toolClass, String descriptorType, String registry, String organization, String name, String toolname,
+    private NumberOfEntityTypes getEntries(List<Entry<?, ?>> all, String id, String alias, String toolClass, String descriptorType, String registry, String organization, String name, String toolname,
         String description, String author, Boolean checker, Optional<User> user, int actualLimit, int offset) throws UnsupportedEncodingException {
 
         long numTools = 0;
@@ -577,13 +571,13 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
             Entry<?, ?> entry = getEntry(parsedID, user);
             entry = filterOldSchool(entry, descriptorType, registry, organization, name, toolname, description, author, checker);
             if (entry != null) {
-                all.add(entry.getId());
+                all.add(entry);
             }
         } else if (alias != null) {
             Entry<?, ?> entry = toolDAO.getGenericEntryByAlias(alias);
             entry = filterOldSchool(entry, descriptorType, registry, organization, name, toolname, description, author, checker);
             if (entry != null) {
-                all.add(entry.getId());
+                all.add(entry);
             }
         } else {
             DescriptorLanguage descriptorLanguage = null;
@@ -632,7 +626,7 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
                     // then we want at least some of whatever this DAO returns
                     // TODO we used to handle languages for tools here, test this
                     all.addAll(typeDAO.dao()
-                        .filterTrsToolsGetIds(descriptorLanguage, registry, organization, name, toolname, description, author, checker, Math.toIntExact(startIndex), Math.toIntExact(pageRemaining)));
+                        .filterTrsToolsGet(descriptorLanguage, registry, organization, name, toolname, description, author, checker, Math.toIntExact(startIndex), Math.toIntExact(pageRemaining)));
                 }
                 entriesConsidered = typeDAO.numEntries();
             }

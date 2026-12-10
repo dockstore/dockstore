@@ -24,6 +24,7 @@ import io.dockstore.common.DescriptorLanguage;
 import io.dockstore.common.Partner;
 import io.dockstore.webservice.CustomWebApplicationException;
 import io.dockstore.webservice.core.Author;
+import io.dockstore.webservice.core.BioWorkflow;
 import io.dockstore.webservice.core.Category;
 import io.dockstore.webservice.core.CategorySummary;
 import io.dockstore.webservice.core.CollectionEntry;
@@ -42,6 +43,7 @@ import io.dockstore.webservice.helpers.EntryVersionHelper;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -180,16 +182,6 @@ public abstract class EntryDAO<T extends Entry> extends AbstractDockstoreDAO<T> 
 
     public Entry<? extends Entry, ? extends Version> getGenericEntryById(long id) {
         return this.currentSession().createNamedQuery("Entry.getGenericEntryById", Entry.class).setParameter("id", id).uniqueResult();
-    }
-
-    /**
-     * Retrieve multiple entries of any type in a single query, in no particular order.
-     */
-    public List<Entry> getGenericEntriesByIds(Collection<Long> ids) {
-        if (ids.isEmpty()) {
-            return List.of();
-        }
-        return this.currentSession().createNamedQuery("Entry.getGenericEntriesByIds", Entry.class).setParameterList("ids", ids).list();
     }
 
     public CollectionEntryGenericSummary getCollectionEntryGenericSummary(long id) {
@@ -562,17 +554,19 @@ public abstract class EntryDAO<T extends Entry> extends AbstractDockstoreDAO<T> 
     }
 
     @SuppressWarnings("checkstyle:ParameterNumber")
-    public List<Long> filterTrsToolsGetIds(DescriptorLanguage descriptorLanguage, String registry, String organization, String name, String toolname,
+    public List<T> filterTrsToolsGet(DescriptorLanguage descriptorLanguage, String registry, String organization, String name, String toolname,
         String description, String author, Boolean checker, int startIndex, int pageRemaining) {
 
         final HibernateCriteriaBuilder cb = currentSession().getCriteriaBuilder();
-        final JpaCriteriaQuery<Long> q = cb.createQuery(Long.class);
+        final JpaCriteriaQuery<T> q = cb.createQuery(typeOfT);
         final Root<T> tRoot = generatePredicate(descriptorLanguage, registry, organization, name, toolname, description, author, checker, cb, q);
-        // select only the ids, to avoid loading entries that the caller would have to load again
-        q.select(tRoot.get("id"));
+        if (BioWorkflow.class.isAssignableFrom(typeOfT)) {
+            // fetch the parent entry in the same query, otherwise hibernate retrieves it with a separate query per workflow
+            tRoot.fetch("parentEntry", JoinType.LEFT);
+        }
         // order by id
         q.orderBy(cb.asc(tRoot.get("id")));
-        TypedQuery<Long> query = currentSession().createQuery(q);
+        TypedQuery<T> query = currentSession().createQuery(q);
         query.setFirstResult(startIndex);
         query.setMaxResults(pageRemaining);
         return query.getResultList();
