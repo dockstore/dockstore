@@ -31,7 +31,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.google.common.base.MoreObjects;
 import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import io.dockstore.common.DescriptorLanguage;
 import io.dockstore.webservice.CustomWebApplicationException;
@@ -118,8 +117,6 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
     private static final int SEGMENTS_IN_ID = 3;
     //TODO this is also a maximum page size, may want to rename/split out the two concepts
     private static final int DEFAULT_PAGE_SIZE = 100;
-    // matches the @BatchSize of the entry and version associations
-    private static final int ENTRY_CHUNK_SIZE = 25;
     // maximum page size for GET /tools/{id}/versions, the same as the TRS spec's default limit
     private static final int MAX_VERSIONS_LIMIT = 1000;
     private static final Logger LOG = LoggerFactory.getLogger(ToolsApiServiceImpl.class);
@@ -443,27 +440,21 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
      * @return the tools, in the same order as the ids
      */
     private List<io.openapi.model.Tool> convertEntriesToTools(List<Long> entryIds, boolean withVersions) {
+        // clear the session, so that the entries are loaded afresh
+        sessionFactory.getCurrentSession().clear();
+        // load the entries together, so that hibernate can batch the loading of their associations
+        final Map<Long, Entry> idToEntry = Maps.uniqueIndex(toolDAO.getGenericEntriesByIds(entryIds), Entry::getId);
+        // retrieve the file types separately, to avoid loading the content of every source file
+        final Map<Long, List<DescriptorLanguage.FileType>> versionIdToFileTypes = withVersions ? fileDAO.findFileTypesByEntryIds(entryIds) : Map.of();
         // an empty list of versions to convert avoids loading versions at all
         final List<Version<?>> versionsToConvert = withVersions ? null : List.of();
-        final List<io.openapi.model.Tool> tools = new ArrayList<>();
 
-        // load the entries a chunk at a time, so that hibernate can batch the loading of their associations
-        for (List<Long> chunk: Lists.partition(entryIds, ENTRY_CHUNK_SIZE)) {
-            // clear the session to limit memory use
-            sessionFactory.getCurrentSession().clear();
-
-            final Map<Long, Entry> idToEntry = Maps.uniqueIndex(toolDAO.getGenericEntriesByIds(chunk), Entry::getId);
-            // retrieve the file types separately, to avoid loading the content of every source file
-            final Map<Long, List<DescriptorLanguage.FileType>> versionIdToFileTypes = withVersions ? fileDAO.findFileTypesByEntryIds(chunk) : Map.of();
-
-            chunk.stream()
-                .map(idToEntry::get)
-                .filter(Objects::nonNull)
-                .map(entry -> ToolsImplCommon.convertEntryToTool(entry, config, false, versionsToConvert, versionIdToFileTypes))
-                .filter(Objects::nonNull)
-                .forEach(tools::add);
-        }
-        return tools;
+        return entryIds.stream()
+            .map(idToEntry::get)
+            .filter(Objects::nonNull)
+            .map(entry -> ToolsImplCommon.convertEntryToTool(entry, config, false, versionsToConvert, versionIdToFileTypes))
+            .filter(Objects::nonNull)
+            .toList();
     }
 
     /**
