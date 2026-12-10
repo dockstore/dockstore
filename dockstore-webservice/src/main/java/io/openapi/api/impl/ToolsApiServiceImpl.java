@@ -103,7 +103,6 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpStatus;
-import org.hibernate.SessionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -136,7 +135,6 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
     private static PermissionsInterface permissionsInterface;
     private static VersionDAO versionDAO;
     private static WorkflowVersionDAO workflowVersionDAO;
-    private static SessionFactory sessionFactory;
 
     public static void setToolDAO(ToolDAO toolDAO) {
         ToolsApiServiceImpl.toolDAO = toolDAO;
@@ -180,10 +178,6 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
 
     public static void setWorkflowVersionDAO(WorkflowVersionDAO workflowVersionDAO) {
         ToolsApiServiceImpl.workflowVersionDAO = workflowVersionDAO;
-    }
-
-    public static void setSessionFactory(SessionFactory sessionFactory) {
-        ToolsApiServiceImpl.sessionFactory = sessionFactory;
     }
 
     public static void setConfig(DockstoreWebserviceConfiguration config) {
