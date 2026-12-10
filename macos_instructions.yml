@@ -41,6 +41,9 @@ actionOnlyInformation:
             with:
               distribution: 'temurin'
               java-version: '17'
+          - uses: ./dockstore/.github/actions/setup-mvnw
+            with:
+              directory: dockstore
 setupInformation:
     - text: '### Setting up a Mac for Dockstore development'
     - text: Install Docker (Be sure to click on 'Mac with Apple chip' if you have Apple silicon)

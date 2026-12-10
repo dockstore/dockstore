@@ -1,0 +1,38 @@
+name: Set up Maven wrapper
+description: >
+  Cache and download maven-wrapper.jar with retries. mvnw itself downloads it once with no retries and,
+  on failure, deletes it and carries on, which surfaces as a misleading
+  "ClassNotFoundException: MavenWrapperMain".
+inputs:
+  directory:
+    description: Directory containing .mvn/ (relative to the workspace). Defaults to the workspace root.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - id: paths
+      shell: bash
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+      run: |
+        prefix=""
+        if [ -n "$DIRECTORY" ]; then
+          prefix="$DIRECTORY/"
+        fi
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+    # Cache the maven wrapper jar and the Maven distribution it downloads, keyed on the wrapper config
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ${{ steps.paths.outputs.prefix }}.mvn/wrapper/maven-wrapper.jar
+          ~/.m2/wrapper
+        key: ${{ runner.os }}-mvnw-${{ hashFiles(format('{0}.mvn/wrapper/maven-wrapper.properties', steps.paths.outputs.prefix)) }}
+    - name: Download maven wrapper jar (with retries)
+      shell: bash
+      working-directory: ${{ inputs.directory || '.' }}
+      run: |
+        if [ ! -s .mvn/wrapper/maven-wrapper.jar ]; then
+          url=$(sed -n 's/^wrapperUrl=//p' .mvn/wrapper/maven-wrapper.properties)
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o .mvn/wrapper/maven-wrapper.jar "$url"
+        fi
+        unzip -tq .mvn/wrapper/maven-wrapper.jar
