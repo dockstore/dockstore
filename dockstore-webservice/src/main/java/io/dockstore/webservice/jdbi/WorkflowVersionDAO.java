@@ -20,8 +20,11 @@ import static io.dockstore.webservice.jdbi.EntryDAO.INVALID_SORTCOL_MESSAGE;
 
 import com.google.common.base.Strings;
 import io.dockstore.webservice.CustomWebApplicationException;
+import io.dockstore.webservice.core.Author;
+import io.dockstore.webservice.core.Image;
 import io.dockstore.webservice.core.Version.ReferenceType;
 import io.dockstore.webservice.core.WorkflowVersion;
+import io.dockstore.webservice.core.database.TrsVersionSummary;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -33,7 +36,13 @@ import jakarta.persistence.metamodel.Attribute;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import org.apache.http.HttpStatus;
 import org.hibernate.SessionFactory;
 import org.hibernate.query.Query;
@@ -185,5 +194,35 @@ public class WorkflowVersionDAO extends VersionDAO<WorkflowVersion> {
         }
 
         return predicates;
+    }
+
+    /**
+     * Find the versions of the specified entries, in a form suitable for read-only conversion to TRS tool versions.
+     * The versions are unmanaged and contain only the information that a TRS tool listing needs, which avoids loading
+     * the full versions, their metadata (particularly the description, which can be large), and their many associations.
+     * @return a map from entry id to the entry's versions, in the same order as the entry's version collection; an entry with no versions is absent
+     */
+    public Map<Long, SortedSet<WorkflowVersion>> findTrsVersionsByEntryIds(Collection<Long> entryIds) {
+        if (entryIds.isEmpty()) {
+            return Map.of();
+        }
+        final Map<Long, Set<Author>> versionIdToAuthors = new HashMap<>();
+        for (Object[] row : currentSession().createNamedQuery("io.dockstore.webservice.core.WorkflowVersion.findAuthorsByEntryIds", Object[].class).setParameterList("entryIds", entryIds).list()) {
+            versionIdToAuthors.computeIfAbsent((Long)row[0], id -> new HashSet<>()).add((Author)row[1]);
+        }
+        final Map<Long, Set<Image>> versionIdToImages = new HashMap<>();
+        for (Object[] row : currentSession().createNamedQuery("io.dockstore.webservice.core.WorkflowVersion.findImagesOfFrozenVersionsByEntryIds", Object[].class).setParameterList("entryIds", entryIds).list()) {
+            versionIdToImages.computeIfAbsent((Long)row[0], id -> new HashSet<>()).add((Image)row[1]);
+        }
+        final List<TrsVersionSummary> summaries = currentSession().createNamedQuery("io.dockstore.webservice.core.WorkflowVersion.findTrsVersionSummariesByEntryIds", TrsVersionSummary.class)
+            .setParameterList("entryIds", entryIds).list();
+        final Map<Long, SortedSet<WorkflowVersion>> entryIdToVersions = new HashMap<>();
+        for (TrsVersionSummary summary : summaries) {
+            final WorkflowVersion version = WorkflowVersion.fromTrsVersionSummary(summary);
+            version.setAuthors(versionIdToAuthors.get(summary.versionId()));
+            version.setImages(versionIdToImages.getOrDefault(summary.versionId(), new HashSet<>()));
+            entryIdToVersions.computeIfAbsent(summary.entryId(), id -> new TreeSet<>()).add(version);
+        }
+        return entryIdToVersions;
     }
 }

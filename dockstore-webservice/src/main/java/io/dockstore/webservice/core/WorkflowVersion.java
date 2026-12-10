@@ -23,6 +23,7 @@ import com.google.common.collect.ComparisonChain;
 import com.google.common.collect.Ordering;
 import io.dockstore.common.DescriptorLanguage.FileTypeCategory;
 import io.dockstore.common.EntryType;
+import io.dockstore.webservice.core.database.TrsVersionSummary;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -56,6 +57,9 @@ import org.apache.commons.io.FilenameUtils;
 @Table(name = "workflowversion", uniqueConstraints = @UniqueConstraint(name = "unique_workflowversion_names", columnNames = {"parentid",
     "name"}))
 @NamedQueries({
+    @NamedQuery(name = "io.dockstore.webservice.core.WorkflowVersion.findTrsVersionSummariesByEntryIds", query = "SELECT new io.dockstore.webservice.core.database.TrsVersionSummary(v.parent.id, v.id, v.name, v.reference, v.lastModified, v.frozen, vm.hidden, vm.verified, vm.verifiedSource, vm.descriptorTypeVersions) FROM WorkflowVersion v JOIN v.versionMetadata vm WHERE v.parent.id IN :entryIds"),
+    @NamedQuery(name = "io.dockstore.webservice.core.WorkflowVersion.findAuthorsByEntryIds", query = "SELECT v.id, a FROM WorkflowVersion v JOIN v.authors a WHERE v.parent.id IN :entryIds"),
+    @NamedQuery(name = "io.dockstore.webservice.core.WorkflowVersion.findImagesOfFrozenVersionsByEntryIds", query = "SELECT v.id, i FROM WorkflowVersion v JOIN v.images i WHERE v.parent.id IN :entryIds AND v.frozen = true"),
     @NamedQuery(name = "io.dockstore.webservice.core.WorkflowVersion.getByAlias", query = "SELECT e from WorkflowVersion e JOIN e.aliases a WHERE KEY(a) IN :alias"),
     @NamedQuery(name = "io.dockstore.webservice.core.WorkflowVersion.getByWorkflowIdAndVersionName", query = "select v FROM WorkflowVersion v WHERE v.parent.id = :id And v.name = :name"),
     @NamedQuery(name = "io.dockstore.webservice.core.WorkflowVersion.getTagsByWorkflowIdOrderedByLastModified", query = "SELECT v FROM WorkflowVersion v WHERE v.parent.id = :id AND v.referenceType = 'TAG' ORDER BY v.lastModified DESC")
@@ -106,6 +110,25 @@ public class WorkflowVersion extends Version<WorkflowVersion> implements Compara
 
     public WorkflowVersion() {
         super();
+    }
+
+    /**
+     * Creates an unmanaged version that contains only the information in the specified summary.
+     * The result is suitable for read-only conversion to a TRS tool version, and must not be persisted.
+     */
+    public static WorkflowVersion fromTrsVersionSummary(TrsVersionSummary summary) {
+        final WorkflowVersion version = new WorkflowVersion();
+        version.id = summary.versionId();
+        version.setName(summary.name());
+        version.setReference(summary.reference());
+        version.setLastModified(summary.lastModified());
+        version.setFrozen(Boolean.TRUE.equals(summary.frozen()));
+        version.setHidden(Boolean.TRUE.equals(summary.hidden()));
+        final VersionMetadata metadata = version.getVersionMetadata();
+        metadata.verified = Boolean.TRUE.equals(summary.verified());
+        metadata.verifiedSource = summary.verifiedSource();
+        metadata.setDescriptorTypeVersions(summary.descriptorTypeVersions());
+        return version;
     }
 
     /**

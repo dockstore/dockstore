@@ -90,12 +90,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -442,13 +445,29 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
         final List<Long> entryIds = entries.stream().map(Entry::getId).toList();
         // retrieve the file types separately, to avoid loading the content of every source file
         final Map<Long, List<DescriptorLanguage.FileType>> versionIdToFileTypes = withVersions ? fileDAO.findFileTypesByEntryIds(entryIds) : Map.of();
-        // an empty list of versions to convert avoids loading versions at all
-        final List<Version<?>> versionsToConvert = withVersions ? null : List.of();
+        // retrieve lightweight versions of the workflow-like entries, to avoid loading the full versions and their descriptions
+        final List<Long> workflowIds = entries.stream().filter(Workflow.class::isInstance).map(Entry::getId).toList();
+        final Map<Long, SortedSet<WorkflowVersion>> workflowIdToVersions = withVersions ? workflowVersionDAO.findTrsVersionsByEntryIds(workflowIds) : Map.of();
 
         return entries.stream()
-            .map(entry -> ToolsImplCommon.convertEntryToTool(entry, config, false, versionsToConvert, versionIdToFileTypes))
+            .map(entry -> ToolsImplCommon.convertEntryToTool(entry, config, false, selectVersionsToConvert(entry, withVersions, workflowIdToVersions), versionIdToFileTypes))
             .filter(Objects::nonNull)
             .toList();
+    }
+
+    /**
+     * Determine which versions to convert for the specified entry.
+     * @return the versions to convert, or null to convert all of the versions in the entry's version collection
+     */
+    private static Collection<? extends Version<?>> selectVersionsToConvert(Entry<?, ?> entry, boolean withVersions, Map<Long, SortedSet<WorkflowVersion>> workflowIdToVersions) {
+        if (!withVersions) {
+            // an empty list of versions to convert avoids loading versions at all
+            return List.of();
+        }
+        if (entry instanceof Workflow) {
+            return workflowIdToVersions.getOrDefault(entry.getId(), Collections.emptySortedSet());
+        }
+        return null;
     }
 
     /**
