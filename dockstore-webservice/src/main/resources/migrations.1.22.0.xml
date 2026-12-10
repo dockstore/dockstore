@@ -74,16 +74,8 @@
             <column name="collection_id"/>
         </createIndex>
 
-        <!-- Finding the versions that have metrics to aggregate -->
-        <sql dbms="postgresql">CREATE INDEX version_metadata_metrics_submitted_index ON version_metadata USING btree (id) WHERE latestmetricssubmissiondate IS NOT NULL;</sql>
-
         <!-- Finding workflows by case-insensitive organization -->
         <sql dbms="postgresql">CREATE INDEX workflow_lower_organization_index ON workflow USING btree (lower(organization));</sql>
-
-        <!-- Checking the foreign key when a histogram metric is deleted -->
-        <createIndex indexName="metrics_by_status_executiontimehistogramid_index" tableName="metrics_by_status">
-            <column name="executiontimehistogramid"/>
-        </createIndex>
 
         <!-- Authenticating by token content and finding the tokens of a user -->
         <createIndex indexName="token_content_index" tableName="token">
