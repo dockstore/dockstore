@@ -108,6 +108,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 @NamedQueries({
     @NamedQuery(name = "Entry.getGenericEntryById", query = "SELECT e from Entry e WHERE :id = e.id"),
+    @NamedQuery(name = "Entry.getGenericEntriesByIds", query = "SELECT e from Entry e LEFT JOIN FETCH TREAT(e AS BioWorkflow).parentEntry WHERE e.id IN :ids"),
     @NamedQuery(name = "Entry.getCollectionEntryGenericSummary", query = "SELECT new io.dockstore.webservice.core.CollectionEntryGenericSummary(e.id, e.topicSelection, e.approvedAITopic, case when e.topicSelection = io.dockstore.webservice.core.Entry.TopicSelection.AUTOMATIC THEN e.topicAutomatic WHEN e.topicSelection = io.dockstore.webservice.core.Entry.TopicSelection.MANUAL THEN e.topicManual else e.topicAI end) from Entry e where e.id = :id"),
     @NamedQuery(name = "Entry.getGenericEntryByAlias", query = "SELECT e from Entry e JOIN e.aliases a WHERE KEY(a) IN :alias"),
     @NamedQuery(name = "io.dockstore.webservice.core.Entry.findCollectionsByEntryId", query = "select distinct new io.dockstore.webservice.core.CollectionOrganization(col.id, col.name, col.title, organization.id, organization.name, organization.displayName, organization.avatarUrl) from Collection col join col.entries as entry join col.organization as organization where entry.entry.id = :entryId and organization.status = 'APPROVED' and col.deleted = false"),

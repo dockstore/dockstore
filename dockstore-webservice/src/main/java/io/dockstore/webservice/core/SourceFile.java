@@ -88,6 +88,7 @@ import org.slf4j.LoggerFactory;
 @Table(name = "sourcefile")
 @NamedQueries({
     @NamedQuery(name = "io.dockstore.webservice.core.SourceFile.findSourceFilesForVersion", query = "SELECT sourcefiles FROM Version version INNER JOIN version.sourceFiles as sourcefiles WHERE version.id = :versionId"),
+    @NamedQuery(name = "io.dockstore.webservice.core.SourceFile.findFileTypesByEntryIds", query = "SELECT version.id, sourcefiles.type, sourcefiles.absolutePath, sourcefiles.id FROM Version version INNER JOIN version.sourceFiles as sourcefiles WHERE version.parent.id IN :entryIds"),
 })
 @SuppressWarnings("checkstyle:magicnumber")
 public class SourceFile implements Comparable<SourceFile> {

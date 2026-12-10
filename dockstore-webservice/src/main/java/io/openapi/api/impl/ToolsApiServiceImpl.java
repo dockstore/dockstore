@@ -31,6 +31,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.google.common.base.MoreObjects;
 import com.google.common.base.Splitter;
+import com.google.common.collect.Lists;
 import io.dockstore.common.DescriptorLanguage;
 import io.dockstore.webservice.CustomWebApplicationException;
 import io.dockstore.webservice.DockstoreWebserviceConfiguration;
@@ -91,6 +92,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -116,6 +118,8 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
     private static final int SEGMENTS_IN_ID = 3;
     //TODO this is also a maximum page size, may want to rename/split out the two concepts
     private static final int DEFAULT_PAGE_SIZE = 100;
+    // matches the @BatchSize of the entry and version associations
+    private static final int ENTRY_CHUNK_SIZE = 25;
     // maximum page size for GET /tools/{id}/versions, the same as the TRS spec's default limit
     private static final int MAX_VERSIONS_LIMIT = 1000;
     private static final Logger LOG = LoggerFactory.getLogger(ToolsApiServiceImpl.class);
@@ -417,7 +421,7 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
         // note, there's a subtle change in definition here, TRS uses offset to indicate the page number, JPA uses index in the result set
         int startIndex = startIndex(offsetInteger, actualLimit);
 
-        final List<Entry<?, ?>> all = new ArrayList<>();
+        final List<Long> all = new ArrayList<>();
         NumberOfEntityTypes numEntries;
         try {
             numEntries = getEntries(all, id, alias, toolClass, descriptorType == null ? null : descriptorType.toString(), registry, organization, name, toolname, description, author, checker, user, actualLimit,
@@ -428,14 +432,25 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
 
         List<io.openapi.model.Tool> results = new ArrayList<>();
 
-        for (long entryId: all.stream().map(Entry::getId).toList()) {
+        // load the entries a chunk at a time, so that hibernate can batch the loading of their associations
+        // clear the session between chunks to limit memory use
+        for (List<Long> chunk: Lists.partition(all, ENTRY_CHUNK_SIZE)) {
             sessionFactory.getCurrentSession().clear();
-            Entry<?, ?> c = toolDAO.getGenericEntryById(entryId);
-            // if passing, for each container that matches the criteria, convert to standardised format and return
-            // an empty list of versions to convert avoids loading versions at all
-            io.openapi.model.Tool tool = ToolsImplCommon.convertEntryToTool(c, config, false, withVersions ? null : List.of());
-            if (tool != null) {
-                results.add(tool);
+            final Map<Long, Entry<?, ?>> idToEntry = new HashMap<>();
+            toolDAO.getGenericEntriesByIds(chunk).forEach(entry -> idToEntry.put(entry.getId(), entry));
+            // retrieve the file types separately, to avoid loading the content of every source file
+            final Map<Long, List<DescriptorLanguage.FileType>> versionIdToFileTypes = withVersions ? fileDAO.findFileTypesByEntryIds(chunk) : Map.of();
+            for (long entryId: chunk) {
+                Entry<?, ?> c = idToEntry.get(entryId);
+                if (c == null) {
+                    continue;
+                }
+                // if passing, for each container that matches the criteria, convert to standardised format and return
+                // an empty list of versions to convert avoids loading versions at all
+                io.openapi.model.Tool tool = ToolsImplCommon.convertEntryToTool(c, config, false, withVersions ? null : List.of(), versionIdToFileTypes);
+                if (tool != null) {
+                    results.add(tool);
+                }
             }
         }
 
@@ -548,7 +563,7 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
      * @throws UnsupportedEncodingException
      */
     @SuppressWarnings("checkstyle:ParameterNumber")
-    private NumberOfEntityTypes getEntries(List<Entry<?, ?>> all, String id, String alias, String toolClass, String descriptorType, String registry, String organization, String name, String toolname,
+    private NumberOfEntityTypes getEntries(List<Long> all, String id, String alias, String toolClass, String descriptorType, String registry, String organization, String name, String toolname,
         String description, String author, Boolean checker, Optional<User> user, int actualLimit, int offset) throws UnsupportedEncodingException {
 
         long numTools = 0;
@@ -562,13 +577,13 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
             Entry<?, ?> entry = getEntry(parsedID, user);
             entry = filterOldSchool(entry, descriptorType, registry, organization, name, toolname, description, author, checker);
             if (entry != null) {
-                all.add(entry);
+                all.add(entry.getId());
             }
         } else if (alias != null) {
             Entry<?, ?> entry = toolDAO.getGenericEntryByAlias(alias);
             entry = filterOldSchool(entry, descriptorType, registry, organization, name, toolname, description, author, checker);
             if (entry != null) {
-                all.add(entry);
+                all.add(entry.getId());
             }
         } else {
             DescriptorLanguage descriptorLanguage = null;
@@ -617,7 +632,7 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
                     // then we want at least some of whatever this DAO returns
                     // TODO we used to handle languages for tools here, test this
                     all.addAll(typeDAO.dao()
-                        .filterTrsToolsGet(descriptorLanguage, registry, organization, name, toolname, description, author, checker, Math.toIntExact(startIndex), Math.toIntExact(pageRemaining)));
+                        .filterTrsToolsGetIds(descriptorLanguage, registry, organization, name, toolname, description, author, checker, Math.toIntExact(startIndex), Math.toIntExact(pageRemaining)));
                 }
                 entriesConsidered = typeDAO.numEntries();
             }
