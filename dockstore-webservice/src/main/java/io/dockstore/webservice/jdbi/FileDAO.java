@@ -18,16 +18,15 @@ package io.dockstore.webservice.jdbi;
 
 import io.dockstore.common.DescriptorLanguage.FileType;
 import io.dockstore.webservice.core.SourceFile;
+import io.dockstore.webservice.core.database.VersionFileType;
 import io.dropwizard.hibernate.AbstractDAO;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import org.hibernate.SessionFactory;
 
 /**
@@ -52,29 +51,22 @@ public class FileDAO extends AbstractDAO<SourceFile> {
 
     /**
      * Find the types of the source files of each version of the specified entries, without loading the source files and their content.
-     * Like Version.getSourceFiles(), the result is ordered by absolute path and includes only one of the source files that share an absolute path.
      * @return a map from version id to the types of the version's source files; a version with no source files is absent
      */
     public Map<Long, List<FileType>> findFileTypesByEntryIds(Collection<Long> entryIds) {
-        final Map<Long, List<FileType>> versionIdToFileTypes = new HashMap<>();
         if (entryIds.isEmpty()) {
-            return versionIdToFileTypes;
+            return Map.of();
         }
-        final int versionIdIndex = 0;
-        final int typeIndex = 1;
-        final int absolutePathIndex = 2;
-        final int idIndex = 3;
-        final List<Object[]> rows = currentSession().createNamedQuery("io.dockstore.webservice.core.SourceFile.findFileTypesByEntryIds", Object[].class)
+        final List<VersionFileType> rows = currentSession().createNamedQuery("io.dockstore.webservice.core.SourceFile.findFileTypesByEntryIds", VersionFileType.class)
             .setParameterList("entryIds", entryIds).list();
-        // Version.getSourceFiles() is a sorted set, ordered by absolute path, which retains only one of the files that share an absolute path
-        final Comparator<Object[]> byAbsolutePath = Comparator.comparing(row -> (String)row[absolutePathIndex], Comparator.nullsFirst(Comparator.naturalOrder()));
-        rows.sort(byAbsolutePath.thenComparing(row -> (Long)row[idIndex]));
-        final Set<List<Object>> seen = new HashSet<>();
-        for (Object[] row : rows) {
-            if (seen.add(Arrays.asList(row[versionIdIndex], row[absolutePathIndex]))) {
-                versionIdToFileTypes.computeIfAbsent((Long)row[versionIdIndex], id -> new ArrayList<>()).add((FileType)row[typeIndex]);
-            }
+        // Mimic Version.getSourceFiles(), which is sorted by absolute path and retains only one of the source files that share an absolute path.
+        // The rows are ordered by source file id, so the oldest of the source files that share an absolute path is retained.
+        final Map<Long, SortedMap<String, FileType>> versionIdToPathToType = new HashMap<>();
+        for (VersionFileType row : rows) {
+            versionIdToPathToType.computeIfAbsent(row.versionId(), id -> new TreeMap<>()).putIfAbsent(row.absolutePath(), row.type());
         }
+        final Map<Long, List<FileType>> versionIdToFileTypes = new HashMap<>();
+        versionIdToPathToType.forEach((versionId, pathToType) -> versionIdToFileTypes.put(versionId, new ArrayList<>(pathToType.values())));
         return versionIdToFileTypes;
     }
 }
