@@ -32,6 +32,7 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.google.common.base.MoreObjects;
 import com.google.common.base.Splitter;
 import com.google.common.collect.Lists;
+import com.google.common.collect.Maps;
 import io.dockstore.common.DescriptorLanguage;
 import io.dockstore.webservice.CustomWebApplicationException;
 import io.dockstore.webservice.DockstoreWebserviceConfiguration;
@@ -92,7 +93,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -421,40 +421,49 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
         // note, there's a subtle change in definition here, TRS uses offset to indicate the page number, JPA uses index in the result set
         int startIndex = startIndex(offsetInteger, actualLimit);
 
-        final List<Long> all = new ArrayList<>();
+        final List<Long> entryIds = new ArrayList<>();
         NumberOfEntityTypes numEntries;
         try {
-            numEntries = getEntries(all, id, alias, toolClass, descriptorType == null ? null : descriptorType.toString(), registry, organization, name, toolname, description, author, checker, user, actualLimit,
+            numEntries = getEntries(entryIds, id, alias, toolClass, descriptorType == null ? null : descriptorType.toString(), registry, organization, name, toolname, description, author, checker, user, actualLimit,
                 startIndex);
         } catch (UnsupportedEncodingException | IllegalArgumentException e) {
             return BAD_DECODE_REGISTRY_RESPONSE;
         }
 
-        List<io.openapi.model.Tool> results = new ArrayList<>();
-
-        // load the entries a chunk at a time, so that hibernate can batch the loading of their associations
-        // clear the session between chunks to limit memory use
-        for (List<Long> chunk: Lists.partition(all, ENTRY_CHUNK_SIZE)) {
-            sessionFactory.getCurrentSession().clear();
-            final Map<Long, Entry<?, ?>> idToEntry = new HashMap<>();
-            toolDAO.getGenericEntriesByIds(chunk).forEach(entry -> idToEntry.put(entry.getId(), entry));
-            // retrieve the file types separately, to avoid loading the content of every source file
-            final Map<Long, List<DescriptorLanguage.FileType>> versionIdToFileTypes = withVersions ? fileDAO.findFileTypesByEntryIds(chunk) : Map.of();
-            for (long entryId: chunk) {
-                Entry<?, ?> c = idToEntry.get(entryId);
-                if (c == null) {
-                    continue;
-                }
-                // if passing, for each container that matches the criteria, convert to standardised format and return
-                // an empty list of versions to convert avoids loading versions at all
-                io.openapi.model.Tool tool = ToolsImplCommon.convertEntryToTool(c, config, false, withVersions ? null : List.of(), versionIdToFileTypes);
-                if (tool != null) {
-                    results.add(tool);
-                }
-            }
-        }
+        final List<io.openapi.model.Tool> results = convertEntriesToTools(entryIds, withVersions);
 
         return buildPagedResponse(results, numEntries.sum(), offset, offsetInteger, startIndex, actualLimit, value);
+    }
+
+    /**
+     * Convert the specified entries to TRS tools.
+     *
+     * @param entryIds ids of the entries to convert
+     * @param withVersions whether the tools should include their versions
+     * @return the tools, in the same order as the ids
+     */
+    private List<io.openapi.model.Tool> convertEntriesToTools(List<Long> entryIds, boolean withVersions) {
+        // an empty list of versions to convert avoids loading versions at all
+        final List<Version<?>> versionsToConvert = withVersions ? null : List.of();
+        final List<io.openapi.model.Tool> tools = new ArrayList<>();
+
+        // load the entries a chunk at a time, so that hibernate can batch the loading of their associations
+        for (List<Long> chunk: Lists.partition(entryIds, ENTRY_CHUNK_SIZE)) {
+            // clear the session to limit memory use
+            sessionFactory.getCurrentSession().clear();
+
+            final Map<Long, Entry> idToEntry = Maps.uniqueIndex(toolDAO.getGenericEntriesByIds(chunk), Entry::getId);
+            // retrieve the file types separately, to avoid loading the content of every source file
+            final Map<Long, List<DescriptorLanguage.FileType>> versionIdToFileTypes = withVersions ? fileDAO.findFileTypesByEntryIds(chunk) : Map.of();
+
+            chunk.stream()
+                .map(idToEntry::get)
+                .filter(Objects::nonNull)
+                .map(entry -> ToolsImplCommon.convertEntryToTool(entry, config, false, versionsToConvert, versionIdToFileTypes))
+                .filter(Objects::nonNull)
+                .forEach(tools::add);
+        }
+        return tools;
     }
 
     /**
