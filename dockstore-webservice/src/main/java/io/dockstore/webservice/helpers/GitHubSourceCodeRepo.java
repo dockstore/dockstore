@@ -1121,13 +1121,18 @@ public class GitHubSourceCodeRepo extends SourceCodeRepoInterface {
             String gitHubRepoInfo =
                 "Performing GitHub release for repository: " + Utilities.cleanForLogging(repository) + ", user: " + Utilities.cleanForLogging(username) + ", and git reference: " + Utilities
                     .cleanForLogging((gitReference));
-            String gitHubRateLimitInfo = " had a starting rate limit of " + startRateLimit.getRemaining() + " and ending rate limit of " + endRateLimit.getRemaining();
+            // Either rate limit can be null if it could not be retrieved, see getGhRateLimitQuietly()
+            String gitHubRateLimitInfo = " had a starting rate limit of " + remainingForLogging(startRateLimit) + " and ending rate limit of " + remainingForLogging(endRateLimit);
             if (isSuccessful) {
                 return gitHubRepoInfo + " succeeded and " + gitHubRateLimitInfo;
             } else {
                 return gitHubRepoInfo + " failed. Attempt " + gitHubRateLimitInfo;
             }
         });
+    }
+
+    private static String remainingForLogging(GHRateLimit rateLimit) {
+        return rateLimit != null ? String.valueOf(rateLimit.getRemaining()) : "unknown";
     }
 
     public GHRateLimit getGhRateLimitQuietly() {
