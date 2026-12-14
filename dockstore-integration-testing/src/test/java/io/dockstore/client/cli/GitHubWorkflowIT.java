@@ -540,7 +540,7 @@ class GitHubWorkflowIT extends BaseIT {
 
         // once published, the workflow should be found via the TRS author filter
         // the workflow is invalid (see below) and can't be published via the API, so publish it directly in the database
-        testingPostgres.runUpdateStatement("UPDATE workflow SET ispublished='t' WHERE id=" + workflow.getId());
+        testingPostgres.runUpdateStatement("UPDATE workflow SET ispublished = true, waseverpublic = true WHERE id = " + workflow.getId());
         final List<Tool> publishedToolsViaAuthor = ga4GhApi.toolsGet(null, null, null, null, null, null, null, null, null, null, "Peter Amstutz", false, null, "0", 10);
         assertEquals(1, publishedToolsViaAuthor.size());
         assertTrue(publishedToolsViaAuthor.get(0).getId().endsWith("github.com/dockstore-testing/Workflows-For-CI/metadata"));
