@@ -595,6 +595,14 @@ public class BasicIT extends BaseIT {
 
         // check author explicitly for old-style tools
         Ga4Ghv20Api ga4GhApi = new Ga4Ghv20Api(client);
+        // an unpublished tool should not be found via author, the author filter should not override the other filters
+        final String author = "Dockstore Test User";
+        assertTrue(ga4GhApi.toolsGet(null, null, null, null, null, null, null, "quayandgithub", null, null, author, null, null, "0", 10).isEmpty());
+        toolsApi.publish(toolId, CommonTestUtilities.createOpenAPIPublishRequest(true));
+        assertFalse(ga4GhApi.toolsGet(null, null, null, null, null, null, null, "quayandgithub", null, null, author, null, null, "0", 10).isEmpty());
+        assertTrue(ga4GhApi.toolsGet(null, null, null, null, null, null, null, "nonexistentname", null, null, author, null, null, "0", 10).isEmpty());
+        assertTrue(ga4GhApi.toolsGet(null, null, null, null, null, null, "nonexistentorg", null, null, null, author, null, null, "0", 10).isEmpty());
+
         final List<Tool> toolsViaAuthor = ga4GhApi.toolsGet(null, null, null, null, null, null, null, null, null, null, "Dockstore Test User", null, null, "0", 10);
         assertFalse(toolsViaAuthor.isEmpty());
 
@@ -603,7 +611,8 @@ public class BasicIT extends BaseIT {
         final List<Tool> toolsViaAuthor2 = ga4GhApi.toolsGet(null, null, null, null, null, null, null, null, null, null, "Dockstore", null, null, "0", 10);
         assertFalse(toolsViaAuthor2.isEmpty());
 
-        // Invalidate tags
+        // Unpublish, then invalidate tags
+        toolsApi.publish(toolId, CommonTestUtilities.createOpenAPIPublishRequest(false));
         testingPostgres.runUpdateStatement("UPDATE tag SET valid='f'");
 
         // Shouldn't be able to publish

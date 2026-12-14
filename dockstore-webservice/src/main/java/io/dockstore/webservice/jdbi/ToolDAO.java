@@ -208,7 +208,7 @@ public class ToolDAO extends EntryDAO<Tool> {
         predicate = andLike(cb, predicate, entryRoot.get("description"), Optional.ofNullable(description));
 
         if (author != null) {
-            predicate = addAuthorClauseToCriteriaBuilder(cb, entryRoot, query.subquery(Author.class), author);
+            predicate = cb.and(predicate, addAuthorClauseToCriteriaBuilder(cb, entryRoot, query.subquery(Author.class), author));
         }
 
         if (checker != null && checker) {
