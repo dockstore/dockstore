@@ -52,4 +52,6 @@
     <include file="migrations.1.18.0.xml" relativeToChangelogFile="true"/>
     <include file="migrations.1.19.0.xml" relativeToChangelogFile="true"/>
     <include file="migrations.1.20.0.xml" relativeToChangelogFile="true"/>
+    <include file="migrations.1.21.0.xml" relativeToChangelogFile="true"/>
+    <include file="migrations.1.22.0.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
