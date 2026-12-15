@@ -24,6 +24,7 @@ import io.dockstore.webservice.core.Author;
 import io.dockstore.webservice.core.Image;
 import io.dockstore.webservice.core.Version.ReferenceType;
 import io.dockstore.webservice.core.WorkflowVersion;
+import io.dockstore.webservice.core.database.TransientWorkflowVersion;
 import io.dockstore.webservice.core.database.TrsVersionSummary;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -198,7 +199,7 @@ public class WorkflowVersionDAO extends VersionDAO<WorkflowVersion> {
 
     /**
      * Find the versions of the specified entries, in a form suitable for read-only conversion to TRS tool versions.
-     * The versions are unmanaged and contain only the information that a TRS tool listing needs, which avoids loading
+     * The versions are TransientWorkflowVersions, which cannot be persisted, and contain only the information that a TRS tool listing needs, which avoids loading
      * the full versions, their metadata (particularly the description, which can be large), and their many associations.
      * @return a map from entry id to the entry's versions, in the same order as the entry's version collection; an entry with no versions is absent
      */
@@ -218,7 +219,7 @@ public class WorkflowVersionDAO extends VersionDAO<WorkflowVersion> {
             .setParameterList("entryIds", entryIds).list();
         final Map<Long, SortedSet<WorkflowVersion>> entryIdToVersions = new HashMap<>();
         for (TrsVersionSummary summary : summaries) {
-            final WorkflowVersion version = WorkflowVersion.fromTrsVersionSummary(summary);
+            final WorkflowVersion version = new TransientWorkflowVersion(summary);
             version.setAuthors(versionIdToAuthors.get(summary.versionId()));
             version.setImages(versionIdToImages.getOrDefault(summary.versionId(), new HashSet<>()));
             entryIdToVersions.computeIfAbsent(summary.entryId(), id -> new TreeSet<>()).add(version);

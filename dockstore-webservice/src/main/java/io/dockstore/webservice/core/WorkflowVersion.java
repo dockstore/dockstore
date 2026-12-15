@@ -113,22 +113,21 @@ public class WorkflowVersion extends Version<WorkflowVersion> implements Compara
     }
 
     /**
-     * Creates an unmanaged version that contains only the information in the specified summary.
-     * The result is suitable for read-only conversion to a TRS tool version, and must not be persisted.
+     * Creates a version that contains only the information in the specified summary.
+     * Invoked by TransientWorkflowVersion, which should be used to create such a version, because it cannot be persisted.
      */
-    public static WorkflowVersion fromTrsVersionSummary(TrsVersionSummary summary) {
-        final WorkflowVersion version = new WorkflowVersion();
-        version.id = summary.versionId();
-        version.setName(summary.name());
-        version.setReference(summary.reference());
-        version.setLastModified(summary.lastModified());
-        version.setFrozen(Boolean.TRUE.equals(summary.frozen()));
-        version.setHidden(Boolean.TRUE.equals(summary.hidden()));
-        final VersionMetadata metadata = version.getVersionMetadata();
+    protected WorkflowVersion(TrsVersionSummary summary) {
+        super();
+        this.id = summary.versionId();
+        setName(summary.name());
+        setReference(summary.reference());
+        setLastModified(summary.lastModified());
+        setFrozen(Boolean.TRUE.equals(summary.frozen()));
+        setHidden(Boolean.TRUE.equals(summary.hidden()));
+        final VersionMetadata metadata = getVersionMetadata();
         metadata.verified = Boolean.TRUE.equals(summary.verified());
         metadata.verifiedSource = summary.verifiedSource();
         metadata.setDescriptorTypeVersions(summary.descriptorTypeVersions());
-        return version;
     }
 
     /**
