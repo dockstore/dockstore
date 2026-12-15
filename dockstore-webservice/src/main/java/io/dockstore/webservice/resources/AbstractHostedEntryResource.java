@@ -454,7 +454,7 @@ public abstract class AbstractHostedEntryResource<T extends Entry<T, U>, U exten
                     if (file.getContent() != null) {
                         // case 1)
                         final SourceFile sourceFile = map.get(file.getPath());
-                        if (!sourceFile.getContent().equals(file.getContent())) {
+                        if (!Objects.equals(sourceFile.getContent(), file.getContent())) {
                             sourceFile.updateFrom(file);
                             changed = true;
                         }
