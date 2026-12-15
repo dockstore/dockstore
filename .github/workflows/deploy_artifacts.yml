@@ -34,7 +34,7 @@ jobs:
       # Label used to access the service container
       postgres:
         # Docker Hub image
-        image: postgres:16.15
+        image: postgres:18.7
         # Provide the password for postgres
         env:
           POSTGRES_PASSWORD: dockstore
@@ -66,6 +66,7 @@ jobs:
           java-version: '21.0.10+7.0.LTS'
           distribution: 'temurin'
 
+      - uses: ./.github/actions/setup-mvnw
       - name: Build
         run: ./mvnw -B clean install -DskipTests
 

@@ -22,6 +22,9 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - uses: ./dockstore/.github/actions/setup-mvnw
+        with:
+          directory: dockstore
       - run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
       - run: git || true
       - run: git config --global user.email "you@example.com";git config --global user.name "Your Name"

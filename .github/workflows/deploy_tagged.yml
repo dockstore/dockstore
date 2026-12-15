@@ -50,6 +50,7 @@ jobs:
           role-session-name: docker_checksum_upload_from_github
           aws-region: ${{ secrets.AWS_REGION }}
 
+      - uses: ./.github/actions/setup-mvnw
       - name: Deploy with mvnw
         run: |
          git config --global user.email "${{ github.actor }}"

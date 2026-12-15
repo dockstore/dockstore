@@ -5,7 +5,7 @@ parameters:
     default: "21.0.13"
   postgres-tag:
     type: string
-    default: "16.15"
+    default: "18.7"
 orbs:
   aws-s3: circleci/aws-s3@3.0.0
 executors:
@@ -542,7 +542,7 @@ commands:
             sudo gpg --batch --yes --dearmor -o /etc/apt/trusted.gpg.d/postgresql.gpg /tmp/ACCC4CF8.asc
             echo "deb http://apt.postgresql.org/pub/repos/apt/ `lsb_release -cs`-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
             sudo apt update
-            sudo apt install -y postgresql-client-16
+            sudo apt install -y postgresql-client-18
             SCRIPT
             installed=false
             for attempt in 1 2 3; do
