@@ -101,8 +101,14 @@
 
         <!-- Create one shared string for each distinct sourcefile content and version description.
              To avoid hashing and comparing the content of every sourcefile, trust the existing sourcefile.sha256
-             column, which contains the digest in bytea hex format, for example "\x24ea9b89..." -->
+             column, which contains the digest in bytea hex format, for example "\x24ea9b89..."
+             The version descriptions have no existing digest, so hash each of them once, into a temporary table. -->
         <sql dbms="postgresql">
+            CREATE TEMP TABLE description_sha256 AS
+                SELECT id, encode(digest(description, 'sha256'), 'hex') AS sha256
+                FROM version_metadata WHERE description IS NOT NULL;
+            ALTER TABLE description_sha256 ADD PRIMARY KEY (id);
+            ANALYZE description_sha256;
             INSERT INTO sharedstring (id, sha256, content)
             SELECT nextval('sharedstring_id_seq'), strings.sha256, strings.content
             FROM (
@@ -110,7 +116,8 @@
                 FROM (
                     SELECT substr(sha256, 3) AS sha256, content FROM sourcefile WHERE content IS NOT NULL
                     UNION ALL
-                    SELECT encode(digest(description, 'sha256'), 'hex'), description FROM version_metadata WHERE description IS NOT NULL
+                    SELECT description_sha256.sha256, version_metadata.description
+                        FROM description_sha256 JOIN version_metadata ON version_metadata.id = description_sha256.id
                 ) AS all_strings
                 ORDER BY all_strings.sha256
             ) AS strings;
@@ -144,8 +151,9 @@
             UPDATE sourcefile SET contentid = sharedstring.id FROM sharedstring
                 WHERE sourcefile.content IS NOT NULL AND sharedstring.sha256 = substr(sourcefile.sha256, 3);
             ALTER TABLE sourcefile ENABLE ROW LEVEL SECURITY;
-            UPDATE version_metadata SET descriptionid = sharedstring.id FROM sharedstring
-                WHERE version_metadata.description IS NOT NULL AND sharedstring.sha256 = encode(digest(version_metadata.description, 'sha256'), 'hex');
+            UPDATE version_metadata SET descriptionid = sharedstring.id FROM description_sha256, sharedstring
+                WHERE version_metadata.id = description_sha256.id AND sharedstring.sha256 = description_sha256.sha256;
+            DROP TABLE description_sha256;
         </sql>
         <dropColumn tableName="sourcefile" columnName="sha256"/>
         <dropColumn tableName="sourcefile" columnName="content"/>

@@ -18,6 +18,7 @@ package io.dockstore.webservice.jdbi;
 
 import io.dockstore.webservice.core.SharedStringHolder;
 import java.util.Map;
+import org.hibernate.FlushMode;
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.spi.BootstrapContext;
 import org.hibernate.engine.spi.EntityEntry;
@@ -92,7 +93,11 @@ public class SharedStringIntegrator implements Integrator {
 
         @Override
         public void onAutoFlush(AutoFlushEvent event) {
-            resolveManaged(event.getSession());
+            // Hibernate fires this event before every query, even one that will not flush, such as the
+            // FlushMode.MANUAL query in SharedStringDAO.  Resolving in response to that query would recurse forever.
+            if (!event.getSession().getHibernateFlushMode().lessThan(FlushMode.AUTO)) {
+                resolveManaged(event.getSession());
+            }
         }
 
         private static void resolveManaged(EventSource session) {
