@@ -38,6 +38,7 @@ import io.dockstore.common.SourceControl;
 import io.dockstore.common.WorkflowTest;
 import io.dockstore.openapi.client.ApiClient;
 import io.dockstore.openapi.client.ApiException;
+import io.dockstore.openapi.client.api.Ga4Ghv20Api;
 import io.dockstore.openapi.client.api.UsersApi;
 import io.dockstore.openapi.client.api.WorkflowsApi;
 import io.dockstore.openapi.client.model.Workflow;
@@ -662,8 +663,19 @@ class GeneralWorkflowIT extends BaseIT {
         assertEquals(1, workflow.getAuthors().size());
         assertEquals("testAuthor", workflow.getAuthors().get(0).getName());
         assertEquals("testEmail", workflow.getAuthors().get(0).getEmail());
+
+        // The TRS author filter should find the published workflow, and should not override the other filters
+        Ga4Ghv20Api ga4GhApi = new Ga4Ghv20Api(client);
+        final String repository = "hello-dockstore-workflow";
+        assertFalse(ga4GhApi.toolsGet(null, null, null, null, null, null, null, repository, null, null, "testAuthor", null, null, "0", 10).isEmpty());
+        assertTrue(ga4GhApi.toolsGet(null, null, null, null, null, null, null, "nonexistentname", null, null, "testAuthor", null, null, "0", 10).isEmpty());
+        assertTrue(ga4GhApi.toolsGet(null, null, null, null, null, null, "nonexistentorg", null, null, null, "testAuthor", null, null, "0", 10).isEmpty());
+
         // Unpublish
         workflow = workflowsApi.publish1(workflow.getId(), CommonTestUtilities.createOpenAPIPublishRequest(false));
+
+        // The TRS author filter should not find the unpublished workflow
+        assertTrue(ga4GhApi.toolsGet(null, null, null, null, null, null, null, repository, null, null, "testAuthor", null, null, "0", 10).isEmpty());
 
         // Alter workflow so that it has no valid tags
         testingPostgres.runUpdateStatement("UPDATE workflowversion SET valid='f'");
