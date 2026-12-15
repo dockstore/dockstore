@@ -52,7 +52,7 @@ class SharedStringTest {
         SourceFile file = createSourceFile();
         assertNull(file.getContent());
         assertEquals(EMPTY_SHA256, file.getChecksums().get(0).getChecksum());
-        file.setContent(SharedString.of("abc"));
+        file.setContent("abc");
         assertEquals("abc", file.getContent());
         assertEquals(SourceFile.SHA_TYPE, file.getChecksums().get(0).getType());
         assertEquals(ABC_SHA256, file.getChecksums().get(0).getChecksum());
@@ -66,7 +66,7 @@ class SharedStringTest {
     void testSourceFileJson() throws JsonProcessingException {
         ObjectMapper mapper = new ObjectMapper();
         SourceFile file = createSourceFile();
-        file.setContent(SharedString.of("abc"));
+        file.setContent("abc");
         JsonNode json = mapper.readTree(mapper.writeValueAsString(file));
         assertEquals("abc", json.get("content").textValue());
         assertEquals("abc", mapper.readValue(json.toString(), SourceFile.class).getContent());
@@ -77,11 +77,9 @@ class SharedStringTest {
     void testVersionDescription() {
         Version<?> version = new WorkflowVersion();
         assertNull(version.getDescription());
-        version.setDescription(SharedString.of("abc"));
+        version.setDescriptionAndDescriptionSource("abc", DescriptionSource.README);
         assertEquals("abc", version.getDescription());
-        version.setDescriptionAndDescriptionSource("def", DescriptionSource.README);
-        assertEquals("def", version.getDescription());
-        version.setDescription(null);
+        version.setDescriptionAndDescriptionSource(null, null);
         assertNull(version.getDescription());
     }
 }

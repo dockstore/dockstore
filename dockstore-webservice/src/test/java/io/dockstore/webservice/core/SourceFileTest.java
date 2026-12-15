@@ -84,7 +84,7 @@ class SourceFileTest {
     @Test
     void testHTMLInSourceFile() throws JsonProcessingException {
         SourceFile a = new SourceFile();
-        a.setContent(SharedString.of("abc<blink>de</blink><marquee>fghi</marquee>jklmnop"));
+        a.setContent("abc<blink>de</blink><marquee>fghi</marquee>jklmnop");
         ObjectMapper mapper = new ObjectMapper().addMixIn(SourceFile.class, SourceFile.ElasticSearchMixin.class);
         String s = mapper.writeValueAsString(a);
         JsonNode jsonNode = mapper.readTree(s);

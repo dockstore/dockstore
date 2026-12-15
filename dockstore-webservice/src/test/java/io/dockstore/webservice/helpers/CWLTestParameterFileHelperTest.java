@@ -20,7 +20,6 @@ package io.dockstore.webservice.helpers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.dockstore.common.DescriptorLanguage.FileType;
-import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.helpers.CWLTestParameterFileHelper.FileInput;
 import io.dropwizard.testing.ResourceHelpers;
@@ -38,7 +37,7 @@ class CWLTestParameterFileHelperTest {
         String content = FileUtils.readFileToString(new File(
             ResourceHelpers.resourceFilePath("topmed_freeze_calling.json")), StandardCharsets.UTF_8);
         final SourceFile sourceFile = new SourceFile();
-        sourceFile.setContent(SharedString.of(content));
+        sourceFile.setContent(content);
         sourceFile.setType(FileType.CWL_TEST_JSON);
         sourceFile.setAbsolutePath("foo.json");
         final CWLTestParameterFileHelper cwlTestParameterFileHandler =

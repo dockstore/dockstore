@@ -539,12 +539,8 @@ public abstract class Version<T extends Version> implements Comparable<T> {
         this.getVersionMetadata().doiStatus = doiStatus;
     }
 
-    public void setDescription(SharedString newDescription) {
-        this.getVersionMetadata().setDescription(newDescription);
-    }
-
     public void setDescriptionAndDescriptionSource(String newDescription, DescriptionSource newDescriptionSource) {
-        setDescription(SharedString.of(newDescription));
+        this.getVersionMetadata().setDescription(newDescription);
         this.getVersionMetadata().descriptionSource = newDescriptionSource;
     }
 
@@ -650,8 +646,7 @@ public abstract class Version<T extends Version> implements Comparable<T> {
      * @param newVersionMetadata    Newest metadata from source control
      */
     public void setVersionMetadata(VersionMetadata newVersionMetadata) {
-        this.setDescription(newVersionMetadata.description);
-        this.getVersionMetadata().descriptionSource = newVersionMetadata.descriptionSource;
+        this.setDescriptionAndDescriptionSource(newVersionMetadata.getDescription(), newVersionMetadata.descriptionSource);
         this.getVersionMetadata().setParsedInformationSet(newVersionMetadata.parsedInformationSet);
     }
 

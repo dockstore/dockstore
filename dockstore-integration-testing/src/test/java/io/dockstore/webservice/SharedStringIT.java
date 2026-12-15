@@ -88,7 +88,7 @@ class SharedStringIT extends BaseIT {
         file.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
         file.setPath("/Dockstore.wdl");
         file.setAbsolutePath("/Dockstore.wdl");
-        file.setContent(SharedString.of(content));
+        file.setContent(content);
         return fileDAO.create(file);
     }
 
@@ -145,10 +145,10 @@ class SharedStringIT extends BaseIT {
         long otherFileId = helper.transaction(() -> createSourceFile(OTHER_CONTENT));
         Long contentId = getContentId(fileId);
         // Setting the same content should not change anything.
-        helper.transaction(() -> fileDAO.findById(fileId).setContent(SharedString.of(CONTENT)));
+        helper.transaction(() -> fileDAO.findById(fileId).setContent(CONTENT));
         assertEquals(contentId, getContentId(fileId));
         // Change to content that already exists.
-        helper.transaction(() -> fileDAO.findById(fileId).setContent(SharedString.of(OTHER_CONTENT)));
+        helper.transaction(() -> fileDAO.findById(fileId).setContent(OTHER_CONTENT));
         assertEquals(getContentId(otherFileId), getContentId(fileId));
         // Change to no content.
         helper.transaction(() -> fileDAO.findById(fileId).setContent(null));

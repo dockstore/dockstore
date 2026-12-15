@@ -99,14 +99,20 @@
             </column>
         </createTable>
 
-        <!-- Create one shared string for each distinct sourcefile content and version description -->
+        <!-- Create one shared string for each distinct sourcefile content and version description.
+             To avoid hashing and comparing the content of every sourcefile, trust the existing sourcefile.sha256
+             column, which contains the digest in bytea hex format, for example "\x24ea9b89..." -->
         <sql dbms="postgresql">
             INSERT INTO sharedstring (id, sha256, content)
-            SELECT nextval('sharedstring_id_seq'), encode(digest(strings.content, 'sha256'), 'hex'), strings.content
+            SELECT nextval('sharedstring_id_seq'), strings.sha256, strings.content
             FROM (
-                SELECT content FROM sourcefile WHERE content IS NOT NULL
-                UNION
-                SELECT description FROM version_metadata WHERE description IS NOT NULL
+                SELECT DISTINCT ON (all_strings.sha256) all_strings.sha256, all_strings.content
+                FROM (
+                    SELECT substr(sha256, 3) AS sha256, content FROM sourcefile WHERE content IS NOT NULL
+                    UNION ALL
+                    SELECT encode(digest(description, 'sha256'), 'hex'), description FROM version_metadata WHERE description IS NOT NULL
+                ) AS all_strings
+                ORDER BY all_strings.sha256
             ) AS strings;
         </sql>
         <createIndex indexName="sharedstring_sha256_index" tableName="sharedstring">
@@ -115,7 +121,7 @@
 
         <!-- Shared strings are immutable, which also keeps the content of a frozen sourcefile from changing -->
         <sql dbms="postgresql" splitStatements="false">
-            CREATE FUNCTION raise_sharedstring_exception()
+            CREATE OR REPLACE FUNCTION raise_sharedstring_exception()
             RETURNS TRIGGER AS $$
             BEGIN
             RAISE EXCEPTION 'cannot update shared string';
@@ -136,10 +142,10 @@
         <sql dbms="postgresql">
             ALTER TABLE sourcefile DISABLE ROW LEVEL SECURITY;
             UPDATE sourcefile SET contentid = sharedstring.id FROM sharedstring
-                WHERE sourcefile.content IS NOT NULL AND sharedstring.sha256 = encode(digest(sourcefile.content, 'sha256'), 'hex') AND sharedstring.content = sourcefile.content;
+                WHERE sourcefile.content IS NOT NULL AND sharedstring.sha256 = substr(sourcefile.sha256, 3);
             ALTER TABLE sourcefile ENABLE ROW LEVEL SECURITY;
             UPDATE version_metadata SET descriptionid = sharedstring.id FROM sharedstring
-                WHERE version_metadata.description IS NOT NULL AND sharedstring.sha256 = encode(digest(version_metadata.description, 'sha256'), 'hex') AND sharedstring.content = version_metadata.description;
+                WHERE version_metadata.description IS NOT NULL AND sharedstring.sha256 = encode(digest(version_metadata.description, 'sha256'), 'hex');
         </sql>
         <dropColumn tableName="sourcefile" columnName="sha256"/>
         <dropColumn tableName="sourcefile" columnName="content"/>

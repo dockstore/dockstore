@@ -27,7 +27,6 @@ import io.dockstore.webservice.DockstoreWebserviceConfiguration;
 import io.dockstore.webservice.core.BioWorkflow;
 import io.dockstore.webservice.core.Entry;
 import io.dockstore.webservice.core.Service;
-import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.Tag;
 import io.dockstore.webservice.core.Tool;
@@ -116,7 +115,7 @@ class PublicStateManagerIT {
         String cwlContent = Files.readString(cwlFilePath.toPath());
         file.setPath("dummypath");
         file.setAbsolutePath("/dummypath");
-        file.setContent(SharedString.of(cwlContent));
+        file.setContent(cwlContent);
         file.setType(DOCKSTORE_CWL);
         if (verified) {
             Map<String, SourceFile.VerificationInformation> verifiedBySource = new HashMap<>();

@@ -18,7 +18,6 @@
 package io.dockstore.webservice.helpers;
 
 import io.dockstore.common.DescriptorLanguage.FileType;
-import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import java.util.Optional;
 import org.json.JSONObject;
@@ -31,7 +30,7 @@ class SourceFileHelperTest {
     void testFileAsJsonObjectInvalid() {
         final SourceFile sourceFile = new SourceFile();
         sourceFile.setType(FileType.WDL_TEST_JSON);
-        sourceFile.setContent(SharedString.of("invalid json"));
+        sourceFile.setContent("invalid json");
         sourceFile.setAbsolutePath("/foo.json");
         final Optional<JSONObject> json = SourceFileHelper.testFileAsJsonObject(sourceFile);
         Assertions.assertTrue(json.isEmpty());
@@ -40,7 +39,7 @@ class SourceFileHelperTest {
     void testFileAsJsonObjectValid() {
         final SourceFile sourceFile = new SourceFile();
         sourceFile.setType(FileType.WDL_TEST_JSON);
-        sourceFile.setContent(SharedString.of("{}"));
+        sourceFile.setContent("{}");
         sourceFile.setAbsolutePath("/foo.json");
         final Optional<JSONObject> json = SourceFileHelper.testFileAsJsonObject(sourceFile);
         Assertions.assertTrue(json.isPresent());

@@ -18,7 +18,6 @@ import io.dockstore.webservice.core.Author;
 import io.dockstore.webservice.core.DescriptionSource;
 import io.dockstore.webservice.core.FileFormat;
 import io.dockstore.webservice.core.ParsedInformation;
-import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.Tool;
 import io.dockstore.webservice.core.Version;
@@ -402,7 +401,7 @@ class CWLHandlerTest {
         final SourceFile sourceFile = new SourceFile();
         sourceFile.setPath(sourceFilePath);
         sourceFile.setAbsolutePath(sourceFilePath);
-        sourceFile.setContent(SharedString.of(content));
+        sourceFile.setContent(content);
         sourceFile.setType(fileType);
         return sourceFile;
     }
@@ -510,7 +509,7 @@ class CWLHandlerTest {
         final String sourceFilePath = "/Dockstore.cwl";
         sourceFile.setPath(sourceFilePath);
         sourceFile.setAbsolutePath(sourceFilePath);
-        sourceFile.setContent(SharedString.of(cwl));
+        sourceFile.setContent(cwl);
         final WorkflowVersion workflowVersion = new WorkflowVersion();
         workflowVersion.addSourceFile(sourceFile);
         workflowVersion.setWorkflowPath(sourceFilePath);

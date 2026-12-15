@@ -16,8 +16,6 @@
 
 package io.dockstore.webservice.core;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 import com.google.common.hash.Hashing;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -75,7 +73,6 @@ public class SharedString {
      * Create a transient SharedString with the specified content.
      * @return the new SharedString, or null if the content is null
      */
-    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static SharedString of(String content) {
         return content == null ? null : new SharedString(content);
     }
@@ -103,7 +100,6 @@ public class SharedString {
         return sha256;
     }
 
-    @JsonValue
     public String getContent() {
         return content;
     }

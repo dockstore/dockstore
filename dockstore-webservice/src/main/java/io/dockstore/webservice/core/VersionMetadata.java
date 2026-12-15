@@ -48,6 +48,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.UnaryOperator;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
@@ -218,10 +219,10 @@ public class VersionMetadata implements SharedStringHolder {
         return SharedString.contentOf(description);
     }
 
-    public void setDescription(SharedString description) {
+    public void setDescription(String description) {
         // If the description is the same, retain the existing SharedString, which may already be persistent.
-        if (this.description == null || !this.description.getContent().equals(SharedString.contentOf(description))) {
-            this.description = description;
+        if (!Objects.equals(getDescription(), description)) {
+            this.description = SharedString.of(description);
         }
     }
 

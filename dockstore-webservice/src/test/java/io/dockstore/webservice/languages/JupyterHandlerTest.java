@@ -27,7 +27,6 @@ import io.dockstore.common.DescriptorLanguageSubclass;
 import io.dockstore.common.MuteForSuccessfulTests;
 import io.dockstore.webservice.core.Author;
 import io.dockstore.webservice.core.Notebook;
-import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.WorkflowVersion;
 import io.dockstore.webservice.helpers.SourceCodeRepoInterface;
@@ -92,7 +91,7 @@ class JupyterHandlerTest {
         SourceFile file = new SourceFile();
         file.setPath(path);
         file.setAbsolutePath(path);
-        file.setContent(SharedString.of(content));
+        file.setContent(content);
         file.setType(fileType);
         return file;
     }

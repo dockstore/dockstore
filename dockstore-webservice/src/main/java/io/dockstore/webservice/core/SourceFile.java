@@ -67,6 +67,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.apache.http.HttpStatus;
@@ -227,10 +228,10 @@ public class SourceFile implements Comparable<SourceFile>, SharedStringHolder {
         return SharedString.contentOf(content);
     }
 
-    public void setContent(SharedString content) {
+    public void setContent(String content) {
         // If the content is the same, retain the existing SharedString, which may already be persistent.
-        if (this.content == null || !this.content.getContent().equals(SharedString.contentOf(content))) {
-            this.content = content;
+        if (!Objects.equals(getContent(), content)) {
+            this.content = SharedString.of(content);
         }
     }
 
@@ -351,7 +352,7 @@ public class SourceFile implements Comparable<SourceFile>, SharedStringHolder {
      */
     public void updateFrom(SourceFile src) {
         setType(src.getType());
-        setContent(src.content);
+        setContent(src.getContent());
         setPath(src.getPath());
         setAbsolutePath(src.getAbsolutePath());
         setState(src.getState());
