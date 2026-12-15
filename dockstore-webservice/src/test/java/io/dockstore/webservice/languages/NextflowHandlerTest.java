@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.dockstore.common.DescriptorLanguage.FileType;
 import io.dockstore.common.DockerImageReference;
 import io.dockstore.common.DockerParameter;
+import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.WorkflowVersion;
 import java.util.List;
@@ -107,7 +108,7 @@ class NextflowHandlerTest {
         final WorkflowVersion version = new WorkflowVersion();
         final String mainContent = fixture("fixtures/main.nf");
         final SourceFile mainSourceFile = new SourceFile();
-        mainSourceFile.setContent(mainContent);
+        mainSourceFile.setContent(SharedString.of(mainContent));
         mainSourceFile.setPath("main.nf");
         mainSourceFile.setType(FileType.NEXTFLOW);
         final SourceFile secondarySourceFile = new SourceFile();
@@ -118,13 +119,13 @@ class NextflowHandlerTest {
         assertEquals(List.of(DSL_V2), version.getVersionMetadata().getDescriptorTypeVersions());
         sourceFiles.forEach(sourceFile -> assertEquals(DSL_V2, sourceFile.getMetadata().getTypeVersion()));
 
-        mainSourceFile.setContent(mainContent.replace("nextflow.enable.dsl = 2", "nextflow.enable.dsl = 1"));
+        mainSourceFile.setContent(SharedString.of(mainContent.replace("nextflow.enable.dsl = 2", "nextflow.enable.dsl = 1")));
         nextflowHandler.parseWorkflowContent("/main.nf", config, sourceFiles, version);
         assertEquals(List.of(DSL_V1), version.getVersionMetadata().getDescriptorTypeVersions());
         sourceFiles.forEach(sourceFile -> assertEquals(DSL_V1, sourceFile.getMetadata().getTypeVersion()));
 
         // No DSL specified
-        mainSourceFile.setContent(mainContent.replace("nextflow.enable.dsl = 2", ""));
+        mainSourceFile.setContent(SharedString.of(mainContent.replace("nextflow.enable.dsl = 2", "")));
         nextflowHandler.parseWorkflowContent("/main.nf", config, sourceFiles, version);
         assertEquals(List.of(), version.getVersionMetadata().getDescriptorTypeVersions());
         sourceFiles.forEach(sourceFile -> assertNull(sourceFile.getMetadata().getTypeVersion()));

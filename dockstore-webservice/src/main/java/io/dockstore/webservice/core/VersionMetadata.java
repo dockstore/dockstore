@@ -29,10 +29,12 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.MapKeyEnumerated;
 import jakarta.persistence.MapsId;
@@ -46,6 +48,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.Fetch;
@@ -64,7 +67,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 @Entity
 @Table(name = "version_metadata")
 @BatchSize(size = VersionMetadata.BATCH_SIZE)
-public class VersionMetadata {
+public class VersionMetadata implements SharedStringHolder {
 
     public static final int BATCH_SIZE = 25;
 
@@ -103,10 +106,11 @@ public class VersionMetadata {
     protected Version.DOIStatus doiStatus;
 
     @JsonIgnore
-    @Column(columnDefinition = "TEXT")
-    @ApiModelProperty(value = "This is a human-readable description of this container and what it is trying to accomplish, required GA4GH")
-    @Schema(description = "This is a human-readable description of this container and what it is trying to accomplish, required GA4GH")
-    protected  String description;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "descriptionid", columnDefinition = "bigint", foreignKey = @ForeignKey(name = "fk_version_metadata_descriptionid"))
+    @ApiModelProperty(value = "This is a human-readable description of this container and what it is trying to accomplish, required GA4GH", dataType = "string")
+    @Schema(description = "This is a human-readable description of this container and what it is trying to accomplish, required GA4GH", type = "string")
+    protected SharedString description;
 
     @Column(name = "description_source")
     @Enumerated(EnumType.STRING)
@@ -211,7 +215,19 @@ public class VersionMetadata {
     }
 
     public String getDescription() {
-        return description;
+        return SharedString.contentOf(description);
+    }
+
+    public void setDescription(SharedString description) {
+        // If the description is the same, retain the existing SharedString, which may already be persistent.
+        if (this.description == null || !this.description.getContent().equals(SharedString.contentOf(description))) {
+            this.description = description;
+        }
+    }
+
+    @Override
+    public void resolveSharedStrings(UnaryOperator<SharedString> resolver) {
+        description = resolver.apply(description);
     }
 
     public Boolean getPublicAccessibleTestParameterFile() {

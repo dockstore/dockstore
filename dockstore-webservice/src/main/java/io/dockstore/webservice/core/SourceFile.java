@@ -38,18 +38,19 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.NamedQueries;
 import jakarta.persistence.NamedQuery;
@@ -62,11 +63,11 @@ import jakarta.validation.constraints.NotNull;
 import java.io.IOException;
 import java.nio.file.Paths;
 import java.sql.Timestamp;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.apache.http.HttpStatus;
 import org.hibernate.annotations.BatchSize;
@@ -90,7 +91,7 @@ import org.slf4j.LoggerFactory;
     @NamedQuery(name = "io.dockstore.webservice.core.SourceFile.findSourceFilesForVersion", query = "SELECT sourcefiles FROM Version version INNER JOIN version.sourceFiles as sourcefiles WHERE version.id = :versionId"),
 })
 @SuppressWarnings("checkstyle:magicnumber")
-public class SourceFile implements Comparable<SourceFile> {
+public class SourceFile implements Comparable<SourceFile>, SharedStringHolder {
 
     public static final EnumSet<DescriptorLanguage.FileType> TEST_FILE_TYPES = EnumSet.of(DescriptorLanguage.FileType.CWL_TEST_JSON, DescriptorLanguage.FileType.WDL_TEST_JSON, DescriptorLanguage.FileType.NEXTFLOW_TEST_PARAMS);
     public static final String SHA_TYPE = "SHA-256";
@@ -133,9 +134,11 @@ public class SourceFile implements Comparable<SourceFile> {
     @Schema(description = "Enumerates the type of file", requiredMode = RequiredMode.REQUIRED)
     private DescriptorLanguage.FileType type;
 
-    @Column(columnDefinition = "TEXT")
-    @ApiModelProperty(value = "Cache for the contents of the target file", position = 2)
-    private String content;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "contentid", columnDefinition = "bigint", foreignKey = @ForeignKey(name = "fk_sourcefile_contentid"))
+    @ApiModelProperty(value = "Cache for the contents of the target file", position = 2, dataType = "string")
+    @Schema(type = "string")
+    private SharedString content;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     @ApiModelProperty(value = "Path to sourcefile relative to its parent", required = true, position = 3)
@@ -150,11 +153,6 @@ public class SourceFile implements Comparable<SourceFile> {
     @Column(columnDefinition = "boolean default false")
     @ApiModelProperty(value = "When true, this version cannot be affected by refreshes to the content or updates to its metadata", position = 5)
     private boolean frozen = false;
-
-    @Column(columnDefinition = "TEXT", name = "sha256", updatable = false, insertable = false)
-    @Convert(converter = Sha256Converter.class)
-    @ApiModelProperty(value = "The checksum(s) of the sourcefile's content", position = 6)
-    private List<Checksum> checksums = new ArrayList<>();
 
     // database timestamps
     @Column(updatable = false)
@@ -226,11 +224,19 @@ public class SourceFile implements Comparable<SourceFile> {
     }
 
     public String getContent() {
-        return content;
+        return SharedString.contentOf(content);
     }
 
-    public void setContent(String content) {
-        this.content = content;
+    public void setContent(SharedString content) {
+        // If the content is the same, retain the existing SharedString, which may already be persistent.
+        if (this.content == null || !this.content.getContent().equals(SharedString.contentOf(content))) {
+            this.content = content;
+        }
+    }
+
+    @Override
+    public void resolveSharedStrings(UnaryOperator<SharedString> resolver) {
+        content = resolver.apply(content);
     }
 
     public String getPath() {
@@ -249,12 +255,15 @@ public class SourceFile implements Comparable<SourceFile> {
         return Paths.get(absolutePath).normalize().toString();
     }
 
+    @ApiModelProperty(value = "The checksum(s) of the sourcefile's content", position = 6)
     public List<Checksum> getChecksums() {
-        return checksums;
+        // For backwards compatibility, the checksum of absent content is the checksum of the empty string.
+        String sha256 = content != null ? content.getSha256() : SharedString.sha256("");
+        return List.of(new Checksum(SHA_TYPE, sha256));
     }
 
     public void setChecksums(final List<Checksum> checksums) {
-        this.checksums = checksums;
+        // Ignore, the checksums are calculated from the content.
     }
 
     public void setAbsolutePath(String absolutePath) {
@@ -342,7 +351,7 @@ public class SourceFile implements Comparable<SourceFile> {
      */
     public void updateFrom(SourceFile src) {
         setType(src.getType());
-        setContent(src.getContent());
+        setContent(src.content);
         setPath(src.getPath());
         setAbsolutePath(src.getAbsolutePath());
         setState(src.getState());

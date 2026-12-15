@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.dockstore.common.DescriptorLanguage;
 import io.dockstore.webservice.core.BioWorkflow;
+import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.WorkflowVersion;
 import java.io.ByteArrayOutputStream;
@@ -51,19 +52,19 @@ class EntryVersionHelperTest {
         sourceFile1.setAbsolutePath("/nullSourcefile");
         sourceFile1.setType(DescriptorLanguage.FileType.CWL_TEST_JSON);
         SourceFile sourceFile2 = new SourceFile();
-        sourceFile2.setContent("");
+        sourceFile2.setContent(SharedString.of(""));
         sourceFile2.setPath("/emptySourcefile");
         sourceFile2.setAbsolutePath("/emptySourcefile");
         sourceFile2.setType(DescriptorLanguage.FileType.CWL_TEST_JSON);
         SourceFile sourceFile3 = new SourceFile();
-        sourceFile3.setContent("potato");
+        sourceFile3.setContent(SharedString.of("potato"));
         sourceFile3.setPath("/actualSourcefile");
         sourceFile3.setAbsolutePath("/actualSourcefile");
         sourceFile3.setType(DescriptorLanguage.FileType.DOCKSTORE_CWL);
         String zipAsString;
         try (ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream()) {
             SourceFile sourceFile4 = new SourceFile();
-            sourceFile4.setContent("potato in directory");
+            sourceFile4.setContent(SharedString.of("potato in directory"));
             sourceFile4.setPath("/directory/actualSourcefile");
             sourceFile4.setAbsolutePath("/directory/actualSourcefile");
             sourceFile4.setType(DescriptorLanguage.FileType.CWL_TEST_JSON);

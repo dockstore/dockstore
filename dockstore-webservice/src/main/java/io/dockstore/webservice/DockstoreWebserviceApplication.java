@@ -66,6 +66,7 @@ import io.dockstore.webservice.core.PKCE;
 import io.dockstore.webservice.core.ParsedInformation;
 import io.dockstore.webservice.core.PublicNotification;
 import io.dockstore.webservice.core.Service;
+import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.SourceFileMetadata;
 import io.dockstore.webservice.core.Tag;
@@ -268,7 +269,7 @@ public class DockstoreWebserviceApplication extends Application<DockstoreWebserv
             ParsedInformation.class, EntryVersion.class, DeletedUsername.class, CloudInstance.class, Author.class, OrcidAuthor.class,
             AppTool.class, Category.class, FullWorkflowPath.class, Notebook.class, SourceFileMetadata.class, Metrics.class, CpuStatisticMetric.class, MemoryStatisticMetric.class, ExecutionTimeStatisticMetric.class, CostStatisticMetric.class,
             ExecutionStatusCountMetric.class, ValidationStatusCountMetric.class, ValidatorInfo.class, ValidatorVersionInfo.class, MetricsByStatus.class, Doi.class, TimeSeriesMetric.class, HistogramMetric.class,
-            EntryMetadata.class, PKCE.class) {
+            EntryMetadata.class, PKCE.class, SharedString.class) {
         @Override
         public DataSourceFactory getDataSourceFactory(DockstoreWebserviceConfiguration configuration) {
             return configuration.getDataSourceFactory();

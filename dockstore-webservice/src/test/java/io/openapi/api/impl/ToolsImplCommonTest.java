@@ -24,6 +24,7 @@ import io.dockstore.common.SourceControl;
 import io.dockstore.webservice.DockstoreWebserviceConfiguration;
 import io.dockstore.webservice.core.BioWorkflow;
 import io.dockstore.webservice.core.Image;
+import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.Tag;
 import io.dockstore.webservice.core.Workflow;
@@ -67,7 +68,7 @@ class ToolsImplCommonTest {
     private SourceFile getFakeSourceFile(String verifiedSource, boolean isService, String path) {
         SourceFile sourceFile = new SourceFile();
         sourceFile.setId(461402);
-        sourceFile.setContent(PLACEHOLDER_CONTENT);
+        sourceFile.setContent(SharedString.of(PLACEHOLDER_CONTENT));
         sourceFile.setPath(path);
         sourceFile.setAbsolutePath(path);
         if (verifiedSource != null) {

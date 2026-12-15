@@ -79,8 +79,10 @@ class EntryResourceIT extends BaseIT {
 
         // Update the version description to something specific
         final String newDescription = "'Test 1'";
-        final String updateStatement = String.format("UPDATE version_metadata SET description=%s WHERE id=%d",
-            newDescription, workflowVersionId);
+        final long newDescriptionId = testingPostgres.runSelectStatement(String.format(
+            "INSERT INTO sharedstring (id, sha256, content) VALUES (nextval('sharedstring_id_seq'), encode(digest(%1$s, 'sha256'), 'hex'), %1$s) RETURNING id", newDescription), Long.class);
+        final String updateStatement = String.format("UPDATE version_metadata SET descriptionid=%d WHERE id=%d",
+            newDescriptionId, workflowVersionId);
         testingPostgres.runUpdateStatement(updateStatement);
         try {
             DescriptionMetrics descriptionMetrics = entriesApi.getDescriptionMetrics(workflowId, workflowVersionId);
@@ -92,7 +94,7 @@ class EntryResourceIT extends BaseIT {
         }
 
         // Update the version description to be null
-        final String updateToNull = String.format("UPDATE version_metadata SET description=NULL WHERE id=%d", workflowVersionId);
+        final String updateToNull = String.format("UPDATE version_metadata SET descriptionid=NULL WHERE id=%d", workflowVersionId);
         testingPostgres.runUpdateStatement(updateToNull);
         try {
             DescriptionMetrics descriptionMetrics = entriesApi.getDescriptionMetrics(workflowId, workflowVersionId);

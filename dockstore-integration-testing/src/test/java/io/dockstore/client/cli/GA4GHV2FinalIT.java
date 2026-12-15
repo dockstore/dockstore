@@ -457,7 +457,8 @@ class GA4GHV2FinalIT extends GA4GHIT {
         // the test data has no version descriptions, so give every version one. Otherwise the single version check below
         // would pass even if descriptions were never filled in, since both cases would return ""
         final String versionDescription = "a version description";
-        testingPostgres.runUpdateStatement("update version_metadata set description = '" + versionDescription + "'");
+        testingPostgres.runUpdateStatement("insert into sharedstring (id, sha256, content) values (nextval('sharedstring_id_seq'), encode(digest('%1$s', 'sha256'), 'hex'), '%1$s')".formatted(versionDescription));
+        testingPostgres.runUpdateStatement("update version_metadata set descriptionid = currval('sharedstring_id_seq')");
 
         // includeVersions=false should return the same tools as the default (includeVersions=true), just without their versions
         List<Tool> tools = checkedResponse(baseURL + "tools").readEntity(new GenericType<>() {

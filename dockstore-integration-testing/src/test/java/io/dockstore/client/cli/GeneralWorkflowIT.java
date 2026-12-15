@@ -21,7 +21,6 @@ import static io.dockstore.webservice.helpers.EntryVersionHelper.CANNOT_MODIFY_F
 import static io.dockstore.webservice.resources.WorkflowResource.YOU_CANNOT_CHANGE_THE_DESCRIPTOR_TYPE_OF_A_FULL_OR_HOSTED_WORKFLOW;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -520,10 +519,10 @@ class GeneralWorkflowIT extends BaseIT {
         assertFalse(sourceFiles.isEmpty());
         sourceFiles.forEach(s -> {
             assertTrue(s.isFrozen());
-            testingPostgres.runUpdateStatement("update sourcefile set content = 'foo' where id = " + s.getId());
-            final String content = testingPostgres
-                .runSelectStatement("select content from sourcefile where id = " + s.getId(), String.class);
-            assertNotEquals("foo", content);
+            testingPostgres.runUpdateStatement("update sourcefile set contentid = null where id = " + s.getId());
+            final Long contentId = testingPostgres
+                .runSelectStatement("select contentid from sourcefile where id = " + s.getId(), Long.class);
+            assertNotNull(contentId);
         });
 
         // try deleting a row join table

@@ -275,7 +275,7 @@ class WebhookIT extends BaseIT {
 
         // Change the README path and description in the DB to dummy values
         testingPostgres.runUpdateStatement("update workflowversion set readmepath = null");
-        testingPostgres.runUpdateStatement("update version_metadata set description = null");
+        testingPostgres.runUpdateStatement("update version_metadata set descriptionid = null");
         final Workflow foobarA = workflowClient.getWorkflowByPath("github.com/" + DockstoreTesting.WORKFLOW_DOCKSTORE_YML + "/foobar", WorkflowSubClass.BIOWORKFLOW, "versions");
         final Workflow foobar2A = workflowClient.getWorkflowByPath("github.com/" + DockstoreTesting.WORKFLOW_DOCKSTORE_YML + "/foobar2", WorkflowSubClass.BIOWORKFLOW, "versions");
         assertTrue(workflowClient.getWorkflowVersions(foobarA.getId(), null, null, null, null, null).stream().allMatch(v -> v.getReadMePath() == null && workflowClient.getWorkflowVersionDescription(foobarA.getId(), v.getId()) == null));
@@ -526,7 +526,7 @@ class WebhookIT extends BaseIT {
         // Unset topicAutomatic to simulate a topicAutomatic change
         testingPostgres.runUpdateStatement("update workflow set topicAutomatic=null");
         // Unset file contents to simulate changed file descriptors
-        testingPostgres.runUpdateStatement("update sourcefile set content=''");
+        testingPostgres.runUpdateStatement("update sourcefile set contentid = null");
 
         // Branch master on GitHub - updates two existing workflows
         handleGitHubRelease(client, DockstoreTestUser2.WORKFLOW_DOCKSTORE_YML, "refs/heads/master", USER_2_USERNAME);

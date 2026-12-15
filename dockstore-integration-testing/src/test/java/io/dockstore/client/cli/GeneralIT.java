@@ -24,7 +24,6 @@ import static io.dockstore.webservice.resources.DockerRepoResource.UNABLE_TO_VER
 import static io.openapi.api.impl.ToolsApiServiceImpl.DESCRIPTOR_FILE_SHA256_TYPE_FOR_TRS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -1249,10 +1248,10 @@ class GeneralIT extends GeneralWorkflowBaseIT {
         assertFalse(sourceFiles.isEmpty());
         sourceFiles.forEach(s -> {
             assertTrue(s.isFrozen());
-            testingPostgres.runUpdateStatement("update sourcefile set content = 'foo' where id = " + s.getId());
-            final String content = testingPostgres
-                .runSelectStatement("select content from sourcefile where id = " + s.getId(), String.class);
-            assertNotEquals("foo", content);
+            testingPostgres.runUpdateStatement("update sourcefile set contentid = null where id = " + s.getId());
+            final Long contentId = testingPostgres
+                .runSelectStatement("select contentid from sourcefile where id = " + s.getId(), Long.class);
+            assertNotNull(contentId);
         });
 
         // try deleting a row join table

@@ -32,6 +32,7 @@ import io.dockstore.webservice.core.Checksum;
 import io.dockstore.webservice.core.DescriptionSource;
 import io.dockstore.webservice.core.Image;
 import io.dockstore.webservice.core.Service;
+import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.Tag;
 import io.dockstore.webservice.core.ToolMode;
@@ -77,7 +78,7 @@ class ToolsImplCommonTest {
         sourceFile.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
         sourceFile.setPath("/Dockstore.wdl");
         sourceFile.setAbsolutePath("/Dockstore.wdl");
-        sourceFile.setContent(PLACEHOLDER_CONTENT);
+        sourceFile.setContent(SharedString.of(PLACEHOLDER_CONTENT));
         sourceFile.setId(9001);
         FileWrapperV20beta actualToolDescriptor = ApiV2BetaVersionConverter.getOldWrapper(ToolsImplCommon.sourceFileToToolDescriptor("/Dockstore.wdl", "", sourceFile));
         FileWrapperV20beta expectedToolDescriptor = new FileWrapperV20beta();
@@ -92,7 +93,7 @@ class ToolsImplCommonTest {
         sourceFile.setType(DescriptorLanguage.FileType.DOCKSTORE_CWL);
         sourceFile.setPath("/Dockstore.cwl");
         sourceFile.setAbsolutePath("/Dockstore.cwl");
-        sourceFile.setContent(PLACEHOLDER_CONTENT);
+        sourceFile.setContent(SharedString.of(PLACEHOLDER_CONTENT));
         sourceFile.setId(9001);
         FileWrapperV20beta actualToolDescriptor = ApiV2BetaVersionConverter.getOldWrapper(ToolsImplCommon.sourceFileToToolDescriptor("/Dockstore.cwl", "", sourceFile));
         FileWrapperV20beta expectedToolDescriptor = new FileWrapperV20beta();
@@ -151,13 +152,13 @@ class ToolsImplCommonTest {
         SourceFile sourceFile = new SourceFile();
         sourceFile.setId(0);
         sourceFile.setType(DescriptorLanguage.FileType.DOCKERFILE);
-        sourceFile.setContent("TEST DOCKERFILE");
+        sourceFile.setContent(SharedString.of("TEST DOCKERFILE"));
         sourceFile.setPath("/Dockerfile");
         sourceFile.setAbsolutePath("/Dockerfile");
         SourceFile sourceFile2 = new SourceFile();
         sourceFile2.setId(1);
         sourceFile2.setType(DescriptorLanguage.FileType.DOCKSTORE_CWL);
-        sourceFile2.setContent("TEST CWL");
+        sourceFile2.setContent(SharedString.of("TEST CWL"));
         sourceFile2.setPath("/Dockstore.cwl");
         sourceFile2.setAbsolutePath("/Dockstore.cwl");
         tag.addSourceFile(sourceFile);
@@ -236,7 +237,7 @@ class ToolsImplCommonTest {
     private SourceFile getFakeSourceFile(String verifiedSource, boolean isService, String path) {
         SourceFile sourceFile = new SourceFile();
         sourceFile.setId(461402);
-        sourceFile.setContent(PLACEHOLDER_CONTENT);
+        sourceFile.setContent(SharedString.of(PLACEHOLDER_CONTENT));
         sourceFile.setPath(path);
         sourceFile.setAbsolutePath(path);
         if (verifiedSource != null) {
@@ -511,7 +512,7 @@ class ToolsImplCommonTest {
         sourceFile.setType(DescriptorLanguage.FileType.CWL_TEST_JSON);
         sourceFile.setPath("/test.cwl.json");
         sourceFile.setAbsolutePath("/test.cwl.json");
-        sourceFile.setContent(PLACEHOLDER_CONTENT);
+        sourceFile.setContent(SharedString.of(PLACEHOLDER_CONTENT));
         sourceFile.setId(9001);
         FileWrapperV20beta actualToolTests = ApiV2BetaVersionConverter.getOldWrapper(ToolsImplCommon.sourceFileToToolTests("", sourceFile, null));
         FileWrapperV20beta expectedToolTests = new FileWrapperV20beta();

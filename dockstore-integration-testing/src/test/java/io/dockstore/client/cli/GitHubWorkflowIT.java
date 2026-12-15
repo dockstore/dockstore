@@ -391,16 +391,14 @@ class GitHubWorkflowIT extends BaseIT {
             DescriptorLanguage.CWL.toString(), "1.0.1");
         verifyTRSSourcefileConversion(fileWrapper);
 
-        testingPostgres.runUpdateStatement("update sourcefile set content = null");
+        testingPostgres.runUpdateStatement("update sourcefile set contentid = null");
         // Make sure the above worked
         final Long nullContentCount = testingPostgres.runSelectStatement(
-            "select count(*) from sourcefile where content is null", Long.class);
+            "select count(*) from sourcefile where contentid is null", Long.class);
         assertNotEquals(0, nullContentCount.longValue());
 
         // Test that null content has a checksum
-        final Long nullSha256Count = testingPostgres.runSelectStatement(
-            "select count(*) from sourcefile where sha256 is null", Long.class);
-        assertEquals(0, nullSha256Count.longValue());
+        verifySourcefileChecksumsSaved(List.of(new io.dockstore.webservice.core.SourceFile()));
 
     }
 

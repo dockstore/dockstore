@@ -94,7 +94,7 @@ public class LimitedSourceFileBuilder {
 
         private static void setContentWithLimits(SourceFile file, String content, String path) {
             // Set the properties to default values.
-            file.setContent(content);
+            file.setContent(SharedString.of(content));
             file.setState(SourceFile.State.COMPLETE);
             // Check the content and override the above settings, if necessary.
             if (content == null) {
@@ -109,7 +109,7 @@ public class LimitedSourceFileBuilder {
                     // Thus, Dockstore cannot currently store binary files.
                     // https://www.postgresql.org/docs/current/datatype-character.html#DATATYPE-CHARACTER
                     // https://www.ascii-code.com/character/%E2%90%80
-                    file.setContent("Dockstore does not store binary files");
+                    file.setContent(SharedString.of("Dockstore does not store binary files"));
                     file.setState(SourceFile.State.NOT_STORED);
                     logContentAction(path, "binary file");
                     return;
@@ -118,7 +118,7 @@ public class LimitedSourceFileBuilder {
                 if (bytes.length > maximumSize) {
                     // A large file is probably up to no good.
                     double megabytes = maximumSize / (double) BYTES_PER_MEGABYTE;
-                    file.setContent("Dockstore does not store files of this type over %.1fMB in size".formatted(megabytes));
+                    file.setContent(SharedString.of("Dockstore does not store files of this type over %.1fMB in size".formatted(megabytes)));
                     file.setState(SourceFile.State.NOT_STORED);
                     logContentAction(path, "large file (%d bytes)".formatted(bytes.length));
                     return;

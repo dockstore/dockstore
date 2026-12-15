@@ -30,6 +30,7 @@ import io.dockstore.common.MuteForSuccessfulTests;
 import io.dockstore.common.VersionTypeValidation;
 import io.dockstore.webservice.CustomWebApplicationException;
 import io.dockstore.webservice.core.Author;
+import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.Tag;
 import io.dockstore.webservice.core.Validation;
@@ -273,8 +274,8 @@ class WDLParseTest {
         SourceFile sourceFile = new SourceFile();
         sourceFile.setAbsolutePath("/Dockstore.wdl");
         sourceFile.setPath("Dockstore.wdl");
-        sourceFile.setContent(version + "\n" + "\n" + "workflow helloworld {\n" + "call hello_world\n" + "}\n" + "\n"
-                + "task hello_world {\n" + "  command {echo hello world}\n" + "}\n");
+        sourceFile.setContent(SharedString.of(version + "\n" + "\n" + "workflow helloworld {\n" + "call hello_world\n" + "}\n" + "\n"
+                + "task hello_world {\n" + "  command {echo hello world}\n" + "}\n"));
         return sourceFile;
     }
 
@@ -291,9 +292,9 @@ class WDLParseTest {
         SourceFile sourceFile1 = new SourceFile();
         sourceFile1.setAbsolutePath("/Dockstore.wdl");
         sourceFile1.setPath("Dockstore.wdl");
-        sourceFile1.setContent("import \"first-import.wdl\" as first\n" + "task hello {\n" + "  String name\n" + "\n" + "  command {\n"
+        sourceFile1.setContent(SharedString.of("import \"first-import.wdl\" as first\n" + "task hello {\n" + "  String name\n" + "\n" + "  command {\n"
                 + "    echo 'Hello ${name}!'\n" + "  }\n" + "  output {\n" + "    File response = stdout()\n" + "  }\n" + "}\n" + "\n"
-                + "workflow test {\n" + "  call hello\n" + "  call first.hello\n" + "}");
+                + "workflow test {\n" + "  call hello\n" + "  call first.hello\n" + "}"));
         return sourceFile1;
     }
 
@@ -301,8 +302,8 @@ class WDLParseTest {
         SourceFile sourceFile2 = new SourceFile();
         sourceFile2.setAbsolutePath("/first-import.wdl");
         sourceFile2.setPath("first-import.wdl");
-        sourceFile2.setContent("import \"Dockstore.wdl\" as second\n" + "task hello {\n" + "  String name\n" + "\n" + "  command {\n"
-                + "    echo 'Hello ${name}!'\n" + "  }\n" + "  output {\n" + "    File response = stdout()\n" + "  }\n" + "}");
+        sourceFile2.setContent(SharedString.of("import \"Dockstore.wdl\" as second\n" + "task hello {\n" + "  String name\n" + "\n" + "  command {\n"
+                + "    echo 'Hello ${name}!'\n" + "  }\n" + "  output {\n" + "    File response = stdout()\n" + "  }\n" + "}"));
         return sourceFile2;
     }
 
@@ -328,12 +329,12 @@ class WDLParseTest {
         SourceFile importsourceFile = new SourceFile();
 
         try {
-            sourceFile.setContent(FileUtils.readFileToString(recursiveWDL, StandardCharsets.UTF_8));
+            sourceFile.setContent(SharedString.of(FileUtils.readFileToString(recursiveWDL, StandardCharsets.UTF_8)));
             sourceFile.setAbsolutePath("/localrecursive.wdl");
             sourceFile.setPath("localrecursive.wdl");
             sourceFile.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
 
-            importsourceFile.setContent(FileUtils.readFileToString(recursiveimportWDL, StandardCharsets.UTF_8));
+            importsourceFile.setContent(SharedString.of(FileUtils.readFileToString(recursiveimportWDL, StandardCharsets.UTF_8)));
             importsourceFile.setAbsolutePath("/first-import.wdl");
             importsourceFile.setPath("first-import.wdl");
             importsourceFile.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
@@ -365,7 +366,7 @@ class WDLParseTest {
         SourceFile sourceFile = new SourceFile();
         VersionTypeValidation versionTypeValidation = null;
         try {
-            sourceFile.setContent(FileUtils.readFileToString(recursiveWDL, StandardCharsets.UTF_8));
+            sourceFile.setContent(SharedString.of(FileUtils.readFileToString(recursiveWDL, StandardCharsets.UTF_8)));
             sourceFile.setAbsolutePath(recursiveWDL.getAbsolutePath());
             sourceFile.setPath(recursiveWDL.getAbsolutePath());
             sourceFile.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
@@ -393,7 +394,7 @@ class WDLParseTest {
         String primaryDescriptorFilePath = recursiveWDL.getAbsolutePath();
         SourceFile sourceFile = new SourceFile();
         try {
-            sourceFile.setContent(FileUtils.readFileToString(recursiveWDL, StandardCharsets.UTF_8));
+            sourceFile.setContent(SharedString.of(FileUtils.readFileToString(recursiveWDL, StandardCharsets.UTF_8)));
             sourceFile.setAbsolutePath(recursiveWDL.getAbsolutePath());
             sourceFile.setPath(recursiveWDL.getAbsolutePath());
             sourceFile.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
@@ -421,12 +422,12 @@ class WDLParseTest {
         SourceFile sourceFile = new SourceFile();
         SourceFile importedFile = new SourceFile();
         try {
-            sourceFile.setContent(FileUtils.readFileToString(primaryWDL, StandardCharsets.UTF_8));
+            sourceFile.setContent(SharedString.of(FileUtils.readFileToString(primaryWDL, StandardCharsets.UTF_8)));
             sourceFile.setAbsolutePath(primaryWDL.getAbsolutePath());
             sourceFile.setPath(primaryWDL.getAbsolutePath());
             sourceFile.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
 
-            importedFile.setContent(FileUtils.readFileToString(importedWDL, StandardCharsets.UTF_8));
+            importedFile.setContent(SharedString.of(FileUtils.readFileToString(importedWDL, StandardCharsets.UTF_8)));
             importedFile.setAbsolutePath(importedWDL.getAbsolutePath());
             importedFile.setPath("./md5sum.wdl");
             importedFile.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
@@ -461,13 +462,13 @@ class WDLParseTest {
         SourceFile importedFile = new SourceFile();
         try {
             final String primaryWDLString = FileUtils.readFileToString(primaryWDL, StandardCharsets.UTF_8);
-            sourceFile.setContent(primaryWDLString);
+            sourceFile.setContent(SharedString.of(primaryWDLString));
             sourceFile.setAbsolutePath(primaryWDL.getAbsolutePath());
             sourceFile.setPath(primaryWDL.getAbsolutePath());
             sourceFile.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
 
             final String importedWDLString = FileUtils.readFileToString(importedWDL, StandardCharsets.UTF_8);
-            importedFile.setContent(importedWDLString);
+            importedFile.setContent(SharedString.of(importedWDLString));
             importedFile.setAbsolutePath(importedWDL.getAbsolutePath());
             importedFile.setPath("./md5sum.wdl");
             importedFile.setType(DescriptorLanguage.FileType.DOCKSTORE_WDL);
@@ -486,21 +487,21 @@ class WDLParseTest {
             assertTrue(entry.getVersionMetadata().getDescriptorTypeVersions().contains("1.0"));
 
             // Make the primary descriptor version 1.1 so the primary descriptor and imported descriptor have different language versions
-            sourceFile.setContent(primaryWDLString.replace("version 1.0", "version 1.1"));
+            sourceFile.setContent(SharedString.of(primaryWDLString.replace("version 1.0", "version 1.1")));
             entry = sInterface
                     .parseWorkflowContent(primaryWDL.getAbsolutePath(), sourceFile.getContent(), sourceFileSet, new WorkflowVersion());
             assertEquals(2, entry.getVersionMetadata().getDescriptorTypeVersions().size(), "Should have two language versions");
             assertTrue(entry.getVersionMetadata().getDescriptorTypeVersions().contains("1.0") && entry.getVersionMetadata().getDescriptorTypeVersions().contains("1.1"));
 
             // Add a syntax error to the imported descriptor
-            importedFile.setContent(importedWDLString.replace("version 1.0", "version 1.0\n\nimport brokenbrokenbroken"));
+            importedFile.setContent(SharedString.of(importedWDLString.replace("version 1.0", "version 1.0\n\nimport brokenbrokenbroken")));
             entry = sInterface
                     .parseWorkflowContent(primaryWDL.getAbsolutePath(), sourceFile.getContent(), sourceFileSet, new WorkflowVersion());
             assertEquals(2, entry.getVersionMetadata().getDescriptorTypeVersions().size(), "Should have two language versions");
             assertTrue(entry.getVersionMetadata().getDescriptorTypeVersions().contains("1.0") && entry.getVersionMetadata().getDescriptorTypeVersions().contains("1.1"));
 
             // Use an invalid 'version' for the imported file. The imported source file should not have a version set
-            importedFile.setContent(importedWDLString.replace("version 1.0", "version 1 0"));
+            importedFile.setContent(SharedString.of(importedWDLString.replace("version 1.0", "version 1 0")));
             entry = sInterface
                     .parseWorkflowContent(primaryWDL.getAbsolutePath(), sourceFile.getContent(), sourceFileSet, new WorkflowVersion());
             assertEquals(1, entry.getVersionMetadata().getDescriptorTypeVersions().size(), "Should have one language version");

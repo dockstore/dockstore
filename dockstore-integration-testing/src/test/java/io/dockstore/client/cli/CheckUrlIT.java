@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.dockstore.common.DescriptorLanguage;
 import io.dockstore.common.DescriptorLanguage.FileType;
+import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.WorkflowVersion;
 import io.dockstore.webservice.helpers.CheckUrlInterface;
@@ -322,7 +323,7 @@ class CheckUrlIT {
         WorkflowVersion workflowVersion = new WorkflowVersion();
         SourceFile sourceFile = new SourceFile();
         sourceFile.setType(testFileType);
-        sourceFile.setContent(jsonContent);
+        sourceFile.setContent(SharedString.of(jsonContent));
         sourceFile.setAbsolutePath("/asdf.json");
         sourceFile.setPath("/asdf.json");
         workflowVersion.addSourceFile(sourceFile);
@@ -333,7 +334,7 @@ class CheckUrlIT {
         primaryDescriptor.setPath(primaryDescriptorPath);
         primaryDescriptor.setAbsolutePath(primaryDescriptorPath);
         primaryDescriptor.setType(descriptorFileType);
-        primaryDescriptor.setContent(descriptorContent);
+        primaryDescriptor.setContent(SharedString.of(descriptorContent));
         workflowVersion.addSourceFile(primaryDescriptor);
         return workflowVersion;
     }

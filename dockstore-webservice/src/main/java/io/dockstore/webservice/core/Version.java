@@ -509,7 +509,7 @@ public abstract class Version<T extends Version> implements Comparable<T> {
     @JsonIgnore
     @ApiModelProperty(position = 22)
     public String getDescription() {
-        return this.getVersionMetadata().description;
+        return this.getVersionMetadata().getDescription();
     }
 
     @ApiModelProperty(position = 23)
@@ -539,8 +539,12 @@ public abstract class Version<T extends Version> implements Comparable<T> {
         this.getVersionMetadata().doiStatus = doiStatus;
     }
 
+    public void setDescription(SharedString newDescription) {
+        this.getVersionMetadata().setDescription(newDescription);
+    }
+
     public void setDescriptionAndDescriptionSource(String newDescription, DescriptionSource newDescriptionSource) {
-        this.getVersionMetadata().description = newDescription;
+        setDescription(SharedString.of(newDescription));
         this.getVersionMetadata().descriptionSource = newDescriptionSource;
     }
 
@@ -646,7 +650,8 @@ public abstract class Version<T extends Version> implements Comparable<T> {
      * @param newVersionMetadata    Newest metadata from source control
      */
     public void setVersionMetadata(VersionMetadata newVersionMetadata) {
-        this.setDescriptionAndDescriptionSource(newVersionMetadata.description, newVersionMetadata.descriptionSource);
+        this.setDescription(newVersionMetadata.description);
+        this.getVersionMetadata().descriptionSource = newVersionMetadata.descriptionSource;
         this.getVersionMetadata().setParsedInformationSet(newVersionMetadata.parsedInformationSet);
     }
 

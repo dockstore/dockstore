@@ -13,6 +13,7 @@ import io.dockstore.common.MuteForSuccessfulTests;
 import io.dockstore.webservice.CustomWebApplicationException;
 import io.dockstore.webservice.core.Author;
 import io.dockstore.webservice.core.Entry;
+import io.dockstore.webservice.core.SharedString;
 import io.dockstore.webservice.core.SourceFile;
 import io.dockstore.webservice.core.Tag;
 import io.dockstore.webservice.core.Tool;
@@ -226,7 +227,7 @@ class WDLHandlerTest {
               ]
             }
             """;
-        sourceFile.setContent(testJson);
+        sourceFile.setContent(SharedString.of(testJson));
         sourceFile.setAbsolutePath("/test.json");
         final JSONObject jsonObject = SourceFileHelper.testFileAsJsonObject(sourceFile).get();
 

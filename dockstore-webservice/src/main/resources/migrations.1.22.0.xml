@@ -85,4 +85,74 @@
             <column name="userid"/>
         </createIndex>
     </changeSet>
+    <changeSet author="svonworl" id="add_shared_strings">
+        <createSequence sequenceName="sharedstring_id_seq" startValue="1" incrementBy="1"/>
+        <createTable tableName="sharedstring">
+            <column name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="sharedstring_pkey"/>
+            </column>
+            <column name="sha256" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- Create one shared string for each distinct sourcefile content and version description -->
+        <sql dbms="postgresql">
+            INSERT INTO sharedstring (id, sha256, content)
+            SELECT nextval('sharedstring_id_seq'), encode(digest(strings.content, 'sha256'), 'hex'), strings.content
+            FROM (
+                SELECT content FROM sourcefile WHERE content IS NOT NULL
+                UNION
+                SELECT description FROM version_metadata WHERE description IS NOT NULL
+            ) AS strings;
+        </sql>
+        <createIndex indexName="sharedstring_sha256_index" tableName="sharedstring">
+            <column name="sha256"/>
+        </createIndex>
+
+        <!-- Shared strings are immutable, which also keeps the content of a frozen sourcefile from changing -->
+        <sql dbms="postgresql" splitStatements="false">
+            CREATE FUNCTION raise_sharedstring_exception()
+            RETURNS TRIGGER AS $$
+            BEGIN
+            RAISE EXCEPTION 'cannot update shared string';
+            END
+            $$ LANGUAGE plpgsql;
+        </sql>
+        <sql dbms="postgresql">
+            CREATE TRIGGER update_sharedstring BEFORE UPDATE ON sharedstring FOR EACH ROW EXECUTE FUNCTION raise_sharedstring_exception();
+        </sql>
+
+        <!-- Point the sourcefiles and version metadata at the shared strings, then drop the original columns -->
+        <addColumn tableName="sourcefile">
+            <column name="contentid" type="BIGINT"/>
+        </addColumn>
+        <addColumn tableName="version_metadata">
+            <column name="descriptionid" type="BIGINT"/>
+        </addColumn>
+        <sql dbms="postgresql">
+            ALTER TABLE sourcefile DISABLE ROW LEVEL SECURITY;
+            UPDATE sourcefile SET contentid = sharedstring.id FROM sharedstring
+                WHERE sourcefile.content IS NOT NULL AND sharedstring.sha256 = encode(digest(sourcefile.content, 'sha256'), 'hex') AND sharedstring.content = sourcefile.content;
+            ALTER TABLE sourcefile ENABLE ROW LEVEL SECURITY;
+            UPDATE version_metadata SET descriptionid = sharedstring.id FROM sharedstring
+                WHERE version_metadata.description IS NOT NULL AND sharedstring.sha256 = encode(digest(version_metadata.description, 'sha256'), 'hex') AND sharedstring.content = version_metadata.description;
+        </sql>
+        <dropColumn tableName="sourcefile" columnName="sha256"/>
+        <dropColumn tableName="sourcefile" columnName="content"/>
+        <dropColumn tableName="version_metadata" columnName="description"/>
+        <addForeignKeyConstraint baseTableName="sourcefile" baseColumnNames="contentid" constraintName="fk_sourcefile_contentid" referencedTableName="sharedstring" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="version_metadata" baseColumnNames="descriptionid" constraintName="fk_version_metadata_descriptionid" referencedTableName="sharedstring" referencedColumnNames="id"/>
+
+        <!-- Finding the sourcefiles and version metadata that reference a shared string -->
+        <createIndex indexName="sourcefile_contentid_index" tableName="sourcefile">
+            <column name="contentid"/>
+        </createIndex>
+        <createIndex indexName="version_metadata_descriptionid_index" tableName="version_metadata">
+            <column name="descriptionid"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>
