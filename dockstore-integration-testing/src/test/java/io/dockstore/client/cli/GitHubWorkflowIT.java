@@ -533,10 +533,17 @@ class GitHubWorkflowIT extends BaseIT {
         assertEquals("Peter Amstutz", workflow.getAuthors().get(0).getName());
         assertEquals("peter.amstutz@curoverse.com", workflow.getAuthors().get(0).getEmail());
 
-        // check author explicitly for workflows
+        // the workflow is unpublished, so it should not be found via the TRS author filter
         Ga4Ghv20Api ga4GhApi = new Ga4Ghv20Api(getOpenAPIWebClient(USER_2_USERNAME, testingPostgres));
         final List<Tool> toolsViaAuthor = ga4GhApi.toolsGet(null, null, null, null, null, null, null, null, null, null, "Peter Amstutz", false, null, "0", 10);
-        assertFalse(toolsViaAuthor.isEmpty());
+        assertTrue(toolsViaAuthor.isEmpty());
+
+        // once published, the workflow should be found via the TRS author filter
+        // the workflow is invalid (see below) and can't be published via the API, so publish it directly in the database
+        testingPostgres.runUpdateStatement("UPDATE workflow SET ispublished = true, waseverpublic = true WHERE id = " + workflow.getId());
+        final List<Tool> publishedToolsViaAuthor = ga4GhApi.toolsGet(null, null, null, null, null, null, null, null, null, null, "Peter Amstutz", false, null, "0", 10);
+        assertEquals(1, publishedToolsViaAuthor.size());
+        assertTrue(publishedToolsViaAuthor.get(0).getId().endsWith("github.com/dockstore-testing/Workflows-For-CI/metadata"));
 
         Optional<WorkflowVersion> optionalWorkflowVersion = workflowVersions.stream()
             .filter(version -> "master".equalsIgnoreCase(version.getName())).findFirst();
