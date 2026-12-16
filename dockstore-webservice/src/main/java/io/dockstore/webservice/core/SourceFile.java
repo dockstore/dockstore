@@ -74,6 +74,8 @@ import org.apache.http.HttpStatus;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Cascade;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
@@ -136,6 +138,7 @@ public class SourceFile implements Comparable<SourceFile> {
     private DescriptorLanguage.FileType type;
 
     @ManyToOne(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SELECT)
     @JoinColumn(name = "contentid", columnDefinition = "bigint", foreignKey = @ForeignKey(name = "fk_sourcefile_contentid"))
     @ApiModelProperty(value = "Cache for the contents of the target file", position = 2, dataType = "string")
     @Schema(type = "string")

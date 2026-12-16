@@ -108,6 +108,7 @@ public class VersionMetadata {
 
     @JsonIgnore
     @ManyToOne(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SELECT)
     @JoinColumn(name = "descriptionid", columnDefinition = "bigint", foreignKey = @ForeignKey(name = "fk_version_metadata_descriptionid"))
     @ApiModelProperty(value = "This is a human-readable description of this container and what it is trying to accomplish, required GA4GH", dataType = "string")
     @Schema(description = "This is a human-readable description of this container and what it is trying to accomplish, required GA4GH", type = "string")
