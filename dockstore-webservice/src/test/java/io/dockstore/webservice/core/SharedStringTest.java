@@ -39,10 +39,10 @@ class SharedStringTest {
     @Test
     void testCreation() {
         assertNull(SharedString.of(null));
-        assertNull(SharedString.contentOf(null));
+        assertNull(SharedString.stringOf(null));
         SharedString sharedString = SharedString.of("abc");
-        assertEquals("abc", sharedString.getContent());
-        assertEquals("abc", SharedString.contentOf(sharedString));
+        assertEquals("abc", sharedString.getValue());
+        assertEquals("abc", SharedString.stringOf(sharedString));
         assertEquals(ABC_SHA256, sharedString.getSha256());
         assertEquals(EMPTY_SHA256, SharedString.of("").getSha256());
     }

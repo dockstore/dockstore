@@ -274,6 +274,9 @@ public abstract class AbstractWorkflowResource<T extends Workflow> implements So
             }
         }
 
+        // The description and file content that were copied from the remote version must be resolved before the next flush.
+        existingVersion.resolveSharedStrings();
+
         // Update the validations
         for (Validation versionValidation : remoteVersion.getValidations()) {
             existingVersion.addOrUpdateValidation(versionValidation);
@@ -1194,6 +1197,8 @@ public abstract class AbstractWorkflowResource<T extends Workflow> implements So
                 if (checkUrlInterface != null) {
                     publicAccessibleUrls(remoteWorkflowVersion, checkUrlInterface, workflow.getDescriptorType());
                 }
+                // The new version is saved by cascade, rather than by a DAO, so resolve it here.
+                remoteWorkflowVersion.resolveSharedStrings();
                 workflow.addWorkflowVersion(remoteWorkflowVersion);
                 updatedWorkflowVersion = remoteWorkflowVersion;
             }

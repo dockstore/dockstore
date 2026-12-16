@@ -34,6 +34,7 @@ public class FileDAO extends AbstractDAO<SourceFile> {
     }
 
     public long create(SourceFile file) {
+        file.resolveSharedStrings();
         return persist(file).getId();
     }
 

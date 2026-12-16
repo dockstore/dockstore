@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.dockstore.client.cli.BaseIT;
 import io.dockstore.client.cli.BaseIT.TestStatus;
@@ -54,8 +53,8 @@ import uk.org.webcompere.systemstubs.stream.SystemOut;
 @Tag(ConfidentialTest.NAME)
 class SharedStringIT extends BaseIT {
 
-    private static final String CONTENT = "some content that is not in the test database";
-    private static final String OTHER_CONTENT = "some other content that is not in the test database";
+    private static final String VALUE = "some value that is not in the test database";
+    private static final String OTHER_VALUE = "some other value that is not in the test database";
 
     @SystemStub
     public final SystemOut systemOut = new SystemOut();
@@ -89,74 +88,84 @@ class SharedStringIT extends BaseIT {
         file.setPath("/Dockstore.wdl");
         file.setAbsolutePath("/Dockstore.wdl");
         file.setContent(content);
+        // FileDAO.create() resolves the content.
         return fileDAO.create(file);
+    }
+
+    private void setContentAndResolve(long sourceFileId, String content) {
+        SourceFile file = fileDAO.findById(sourceFileId);
+        file.setContent(content);
+        file.resolveSharedStrings();
     }
 
     private Long getContentId(long sourceFileId) {
         return testingPostgres.runSelectStatement("select contentid from sourcefile where id = " + sourceFileId, Long.class);
     }
 
-    private long count(String content) {
-        return testingPostgres.runSelectStatement("select count(*) from sharedstring where content = '" + content + "'", Long.class);
+    private long count(String value) {
+        return testingPostgres.runSelectStatement("select count(*) from sharedstring where value = '" + value + "'", Long.class);
     }
 
     @Test
-    void testFindOrCreate() {
-        assertTrue(helper.transaction(() -> sharedStringDAO.findByContent(CONTENT)).isEmpty());
+    void testResolve() {
+        assertEquals(0, count(VALUE));
         long id = helper.transaction(() -> {
-            SharedString created = sharedStringDAO.findOrCreate(CONTENT);
-            // The SharedString has not been flushed, but should be reused anyway.
-            assertSame(created, sharedStringDAO.findOrCreate(CONTENT));
-            assertEquals(CONTENT, created.getContent());
-            assertEquals(SharedString.sha256(CONTENT), created.getSha256());
+            assertNull(sharedStringDAO.resolve(null));
+            SharedString created = sharedStringDAO.resolve(SharedString.of(VALUE));
+            assertNotEquals(0, created.getId());
+            // A persistent SharedString should resolve to itself.
+            assertSame(created, sharedStringDAO.resolve(created));
+            // The SharedString should be reused within the same transaction.
+            assertEquals(created.getId(), sharedStringDAO.resolve(SharedString.of(VALUE)).getId());
+            assertEquals(VALUE, created.getValue());
+            assertEquals(SharedString.sha256(VALUE), created.getSha256());
             return created.getId();
         });
-        assertEquals(id, helper.transaction(() -> sharedStringDAO.findOrCreate(CONTENT).getId()));
-        assertEquals(id, helper.transaction(() -> sharedStringDAO.findByContent(CONTENT).orElseThrow().getId()));
-        assertEquals(CONTENT, helper.transaction(() -> sharedStringDAO.findById(id).getContent()));
-        assertNotEquals(id, helper.transaction(() -> sharedStringDAO.findOrCreate(OTHER_CONTENT).getId()));
-        assertEquals(1, count(CONTENT));
-        assertEquals(1, count(OTHER_CONTENT));
+        assertEquals(id, helper.transaction(() -> sharedStringDAO.resolve(SharedString.of(VALUE)).getId()));
+        assertEquals(VALUE, helper.transaction(() -> sharedStringDAO.findById(id).getValue()));
+        assertNotEquals(id, helper.transaction(() -> sharedStringDAO.resolve(SharedString.of(OTHER_VALUE)).getId()));
+        assertEquals(1, count(VALUE));
+        assertEquals(1, count(OTHER_VALUE));
         // The hash calculated by the webservice should match the hash calculated by the database migration.
         assertEquals(1L, testingPostgres.runSelectStatement(
-            "select count(*) from sharedstring where sha256 = encode(digest(content, 'sha256'), 'hex') and id = " + id, Long.class));
+            "select count(*) from sharedstring where sha256 = encode(digest(value, 'sha256'), 'hex') and id = " + id, Long.class));
     }
 
     @Test
     void testSourceFilesShareContent() {
         // Two new files with the same new content, saved in the same transaction.
-        long[] fileIds = helper.transaction(() -> new long[] { createSourceFile(CONTENT), createSourceFile(CONTENT) });
+        long[] fileIds = helper.transaction(() -> new long[] { createSourceFile(VALUE), createSourceFile(VALUE) });
         Long contentId = getContentId(fileIds[0]);
         assertEquals(contentId, getContentId(fileIds[1]));
         // A new file with existing content, saved in a later transaction.
-        long laterFileId = helper.transaction(() -> createSourceFile(CONTENT));
+        long laterFileId = helper.transaction(() -> createSourceFile(VALUE));
         assertEquals(contentId, getContentId(laterFileId));
-        assertEquals(1, count(CONTENT));
-        assertEquals(CONTENT, helper.transaction(() -> fileDAO.findById(laterFileId).getContent()));
-        assertEquals(SharedString.sha256(CONTENT), helper.transaction(() -> fileDAO.findById(laterFileId).getChecksums().get(0).getChecksum()));
+        assertEquals(1, count(VALUE));
+        assertEquals(VALUE, helper.transaction(() -> fileDAO.findById(laterFileId).getContent()));
+        assertEquals(SharedString.sha256(VALUE), helper.transaction(() -> fileDAO.findById(laterFileId).getChecksums().get(0).getChecksum()));
         // A file with different content.
-        long otherFileId = helper.transaction(() -> createSourceFile(OTHER_CONTENT));
+        long otherFileId = helper.transaction(() -> createSourceFile(OTHER_VALUE));
         assertNotEquals(contentId, getContentId(otherFileId));
     }
 
     @Test
     void testChangeContentOfExistingSourceFile() {
-        long fileId = helper.transaction(() -> createSourceFile(CONTENT));
-        long otherFileId = helper.transaction(() -> createSourceFile(OTHER_CONTENT));
+        long fileId = helper.transaction(() -> createSourceFile(VALUE));
+        long otherFileId = helper.transaction(() -> createSourceFile(OTHER_VALUE));
         Long contentId = getContentId(fileId);
         // Setting the same content should not change anything.
-        helper.transaction(() -> fileDAO.findById(fileId).setContent(CONTENT));
+        helper.transaction(() -> setContentAndResolve(fileId, VALUE));
         assertEquals(contentId, getContentId(fileId));
         // Change to content that already exists.
-        helper.transaction(() -> fileDAO.findById(fileId).setContent(OTHER_CONTENT));
+        helper.transaction(() -> setContentAndResolve(fileId, OTHER_VALUE));
         assertEquals(getContentId(otherFileId), getContentId(fileId));
         // Change to no content.
         helper.transaction(() -> fileDAO.findById(fileId).setContent(null));
         assertNull(getContentId(fileId));
         assertNull(helper.transaction(() -> fileDAO.findById(fileId).getContent()));
         // The original SharedString is not deleted when it is no longer referenced.
-        assertEquals(1, count(CONTENT));
-        assertEquals(1, count(OTHER_CONTENT));
+        assertEquals(1, count(VALUE));
+        assertEquals(1, count(OTHER_VALUE));
     }
 
     @Test

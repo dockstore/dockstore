@@ -544,6 +544,16 @@ public abstract class Version<T extends Version> implements Comparable<T> {
         this.getVersionMetadata().descriptionSource = newDescriptionSource;
     }
 
+    /**
+     * Replace the SharedStrings referenced by this version and its source files with persistent SharedStrings.
+     * Must be called after the description or the content of a source file is set, and before this version is
+     * flushed to the database.
+     */
+    public void resolveSharedStrings() {
+        this.getVersionMetadata().resolveSharedStrings();
+        this.getSourceFiles().forEach(SourceFile::resolveSharedStrings);
+    }
+
     public void addAuthor(final Author author) {
         this.authors.add(author);
     }

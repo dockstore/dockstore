@@ -19,6 +19,7 @@ import static io.dockstore.webservice.core.Doi.MAX_NUMBER_OF_DOI_INITIATORS;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.dockstore.webservice.core.Doi.DoiInitiator;
+import io.dockstore.webservice.helpers.SharedStringHelper;
 import io.swagger.annotations.ApiModelProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.CollectionTable;
@@ -49,7 +50,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.UnaryOperator;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.Fetch;
@@ -68,7 +68,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 @Entity
 @Table(name = "version_metadata")
 @BatchSize(size = VersionMetadata.BATCH_SIZE)
-public class VersionMetadata implements SharedStringHolder {
+public class VersionMetadata {
 
     public static final int BATCH_SIZE = 25;
 
@@ -216,7 +216,7 @@ public class VersionMetadata implements SharedStringHolder {
     }
 
     public String getDescription() {
-        return SharedString.contentOf(description);
+        return SharedString.stringOf(description);
     }
 
     public void setDescription(String description) {
@@ -226,9 +226,12 @@ public class VersionMetadata implements SharedStringHolder {
         }
     }
 
-    @Override
-    public void resolveSharedStrings(UnaryOperator<SharedString> resolver) {
-        description = resolver.apply(description);
+    /**
+     * Replace the description with a persistent SharedString, if it is not one already.
+     * Must be called after the description is set and before this VersionMetadata is flushed to the database.
+     */
+    public void resolveSharedStrings() {
+        description = SharedStringHelper.resolve(description);
     }
 
     public Boolean getPublicAccessibleTestParameterFile() {

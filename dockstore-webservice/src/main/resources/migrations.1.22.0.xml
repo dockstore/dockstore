@@ -94,7 +94,7 @@
             <column name="sha256" type="TEXT">
                 <constraints nullable="false"/>
             </column>
-            <column name="content" type="TEXT">
+            <column name="value" type="TEXT">
                 <constraints nullable="false"/>
             </column>
         </createTable>
@@ -109,7 +109,7 @@
                 FROM version_metadata WHERE description IS NOT NULL;
             ALTER TABLE description_sha256 ADD PRIMARY KEY (id);
             ANALYZE description_sha256;
-            INSERT INTO sharedstring (id, sha256, content)
+            INSERT INTO sharedstring (id, sha256, value)
             SELECT nextval('sharedstring_id_seq'), strings.sha256, strings.content
             FROM (
                 SELECT DISTINCT ON (all_strings.sha256) all_strings.sha256, all_strings.content

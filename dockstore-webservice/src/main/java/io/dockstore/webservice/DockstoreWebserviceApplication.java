@@ -105,6 +105,7 @@ import io.dockstore.webservice.helpers.ORCIDHelper;
 import io.dockstore.webservice.helpers.PersistenceExceptionMapper;
 import io.dockstore.webservice.helpers.PublicStateManager;
 import io.dockstore.webservice.helpers.PublicUserFilter;
+import io.dockstore.webservice.helpers.SharedStringHelper;
 import io.dockstore.webservice.helpers.ZenodoHelper;
 import io.dockstore.webservice.helpers.statelisteners.PopulateEntryListener;
 import io.dockstore.webservice.jdbi.AppToolDAO;
@@ -482,6 +483,7 @@ public class DockstoreWebserviceApplication extends Application<DockstoreWebserv
         MetadataResourceHelper.init(configuration);
         ORCIDHelper.init(configuration);
         ZenodoHelper.init(configuration, httpClient, getHibernate().getSessionFactory());
+        SharedStringHelper.init(getHibernate().getSessionFactory());
         environment.jersey().register(new UserResourceDockerRegistries(getHibernate().getSessionFactory()));
         final MetadataResource metadataResource = new MetadataResource(getHibernate().getSessionFactory(), configuration);
         environment.jersey().register(metadataResource);

@@ -851,6 +851,7 @@ public class EntryResource implements AuthenticatedResourceInterface, AliasableR
                 try {
                     languageHandlerInterface.parseWorkflowContent(primaryPath,
                         primary.getContent(), workflowVersion.getSourceFiles(), workflowVersion);
+                    workflowVersion.resolveSharedStrings();
                 } catch (RuntimeException e) {
                     // Log the error and carry on.
                     final String message = String.format("Error parsing workflow content for version %s", workflowVersion.getId());

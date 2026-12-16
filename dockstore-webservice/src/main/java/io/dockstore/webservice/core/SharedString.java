@@ -35,14 +35,15 @@ import org.hibernate.annotations.Immutable;
  * An immutable string that is stored in its own table, so that many entities can reference the same row
  * instead of each storing its own copy.
  *
- * <p>A SharedString created via the constructor or {@link #of} is transient.  When an entity that references
- * it is saved, the transient SharedString is automatically replaced with an existing SharedString that has
- * the same content, if there is one, see {@link io.dockstore.webservice.jdbi.SharedStringIntegrator}.
- * The replacement is best-effort: the database may contain multiple SharedStrings with the same content.
+ * <p>A SharedString created via the constructor or {@link #of} is transient, and an entity that references
+ * a transient SharedString cannot be flushed to the database.  Before that happens, the entity's
+ * <code>resolveSharedStrings</code> method must be called, to replace each transient SharedString with a persistent
+ * SharedString that has the same value, see {@link io.dockstore.webservice.helpers.SharedStringHelper#resolve}.
+ * The sharing is best-effort: the database may contain multiple SharedStrings with the same value.
  */
 @Entity
 @Table(name = "sharedstring", indexes = @Index(name = "sharedstring_sha256_index", columnList = "sha256"))
-@NamedQuery(name = "io.dockstore.webservice.core.SharedString.findByContent", query = "SELECT s FROM SharedString s WHERE s.sha256 = :sha256 AND s.content = :content ORDER BY s.id")
+@NamedQuery(name = "io.dockstore.webservice.core.SharedString.findByValue", query = "SELECT s FROM SharedString s WHERE s.sha256 = :sha256 AND s.value = :value ORDER BY s.id")
 @Immutable
 @BatchSize(size = SharedString.BATCH_SIZE)
 public class SharedString {
@@ -58,38 +59,38 @@ public class SharedString {
     private String sha256;
 
     @Column(nullable = false, updatable = false, columnDefinition = "TEXT")
-    private String content;
+    private String value;
 
     protected SharedString() {
         // Required by Hibernate.
     }
 
-    public SharedString(String content) {
-        this.content = Objects.requireNonNull(content);
-        this.sha256 = sha256(content);
+    public SharedString(String value) {
+        this.value = Objects.requireNonNull(value);
+        this.sha256 = sha256(value);
     }
 
     /**
-     * Create a transient SharedString with the specified content.
-     * @return the new SharedString, or null if the content is null
+     * Create a transient SharedString with the specified value.
+     * @return the new SharedString, or null if the value is null
      */
-    public static SharedString of(String content) {
-        return content == null ? null : new SharedString(content);
+    public static SharedString of(String value) {
+        return value == null ? null : new SharedString(value);
     }
 
     /**
-     * Get the content of the specified SharedString.
-     * @return the content, or null if the SharedString is null
+     * Get the value of the specified SharedString.
+     * @return the value, or null if the SharedString is null
      */
-    public static String contentOf(SharedString sharedString) {
-        return sharedString == null ? null : sharedString.getContent();
+    public static String stringOf(SharedString sharedString) {
+        return sharedString == null ? null : sharedString.getValue();
     }
 
     /**
      * Calculate the lowercase hex SHA-256 digest of the UTF-8 representation of the specified string.
      */
-    public static String sha256(String content) {
-        return Hashing.sha256().hashString(content, StandardCharsets.UTF_8).toString();
+    public static String sha256(String value) {
+        return Hashing.sha256().hashString(value, StandardCharsets.UTF_8).toString();
     }
 
     public long getId() {
@@ -100,12 +101,12 @@ public class SharedString {
         return sha256;
     }
 
-    public String getContent() {
-        return content;
+    public String getValue() {
+        return value;
     }
 
     @Override
     public String toString() {
-        return content;
+        return value;
     }
 }

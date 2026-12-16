@@ -18,22 +18,12 @@ package io.dockstore.webservice.jdbi;
 
 import io.dockstore.webservice.core.SharedString;
 import io.dropwizard.hibernate.AbstractDAO;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
-import java.util.WeakHashMap;
-import org.hibernate.FlushMode;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
+import org.hibernate.StatelessSession;
 
 public class SharedStringDAO extends AbstractDAO<SharedString> {
-
-    /**
-     * For each Session, the SharedStrings that were found or created in it, by hash.  A lookup query does
-     * not see the SharedStrings that the Session has created but not yet flushed, and this lets us reuse them.
-     */
-    private static final Map<Session, Map<String, SharedString>> SESSION_TO_HASH_TO_SHARED_STRING = Collections.synchronizedMap(new WeakHashMap<>());
 
     public SharedStringDAO(SessionFactory sessionFactory) {
         super(sessionFactory);
@@ -43,56 +33,43 @@ public class SharedStringDAO extends AbstractDAO<SharedString> {
         return get(id);
     }
 
-    /**
-     * Find a persistent SharedString with the specified content.
-     */
-    public Optional<SharedString> findByContent(String content) {
-        return findByContent(currentSession(), content);
-    }
-
-    private static Optional<SharedString> findByContent(Session session, String content) {
-        // This method can be called while the session is saving or flushing, so the query must not trigger a flush.
-        return session.createNamedQuery("io.dockstore.webservice.core.SharedString.findByContent", SharedString.class)
-            .setParameter("sha256", SharedString.sha256(content))
-            .setParameter("content", content)
+    private static Optional<SharedString> findByValue(StatelessSession statelessSession, String value) {
+        return statelessSession.createNamedQuery("io.dockstore.webservice.core.SharedString.findByValue", SharedString.class)
+            .setParameter("sha256", SharedString.sha256(value))
+            .setParameter("value", value)
             .setMaxResults(1)
-            .setHibernateFlushMode(FlushMode.MANUAL)
             .uniqueResultOptional();
     }
 
     /**
-     * Find a persistent SharedString with the specified content, creating it if none exists.
+     * Find a persistent SharedString with the specified value, creating it if none exists.
+     * The lookup and insert run immediately on the current session's connection, without flushing the session,
+     * so the returned SharedString exists in the current transaction, even if the session is subsequently cleared.
+     * The returned SharedString is detached, and can be referenced by an entity that is saved in the current
+     * transaction, or in a later transaction, if the current transaction commits.
      */
-    public SharedString findOrCreate(String content) {
-        return findOrCreate(currentSession(), content);
-    }
-
-    public static SharedString findOrCreate(Session session, String content) {
-        String sha256 = SharedString.sha256(content);
-        Map<String, SharedString> hashToSharedString = SESSION_TO_HASH_TO_SHARED_STRING.computeIfAbsent(session, s -> new HashMap<>());
-        SharedString known = hashToSharedString.get(sha256);
-        // Confirm that the Session still contains the SharedString, because the Session may have been cleared.
-        if (known != null && known.getContent().equals(content) && session.contains(known)) {
-            return known;
-        }
-        SharedString sharedString = findByContent(session, content).orElseGet(() -> {
-            SharedString created = new SharedString(content);
-            session.persist(created);
-            return created;
+    private SharedString findOrCreate(String value) {
+        Session session = currentSession();
+        return session.doReturningWork(connection -> {
+            try (StatelessSession statelessSession = session.getSessionFactory().withStatelessOptions().connection(connection).openStatelessSession()) {
+                return findByValue(statelessSession, value).orElseGet(() -> {
+                    SharedString created = new SharedString(value);
+                    statelessSession.insert(created);
+                    return created;
+                });
+            }
         });
-        hashToSharedString.put(sha256, sharedString);
-        return sharedString;
     }
 
     /**
-     * Find the persistent equivalent of the specified SharedString, creating it if none exists.
-     * @return the specified SharedString if it is null or already persistent in the session,
-     *     otherwise a persistent SharedString with the same content
+     * Resolve the specified SharedString to a persistent SharedString with the same value.
+     * @return the specified SharedString if it is null or already persistent, otherwise a persistent
+     *     SharedString with the same value, which is created if none exists
      */
-    public static SharedString resolve(Session session, SharedString sharedString) {
-        if (sharedString == null || session.contains(sharedString)) {
+    public SharedString resolve(SharedString sharedString) {
+        if (sharedString == null || sharedString.getId() != 0) {
             return sharedString;
         }
-        return findOrCreate(session, sharedString.getContent());
+        return findOrCreate(sharedString.getValue());
     }
 }

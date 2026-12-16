@@ -37,6 +37,7 @@ public class VersionDAO<T extends Version> extends AbstractDAO<T> {
     }
 
     public long create(T tag) {
+        tag.resolveSharedStrings();
         return persist(tag).getId();
     }
 

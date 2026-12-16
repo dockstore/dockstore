@@ -31,6 +31,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import io.dockstore.common.DescriptorLanguage;
 import io.dockstore.webservice.CustomWebApplicationException;
+import io.dockstore.webservice.helpers.SharedStringHelper;
 import io.dockstore.webservice.helpers.ZipSourceFileHelper;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
@@ -68,7 +69,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.apache.http.HttpStatus;
 import org.hibernate.annotations.BatchSize;
@@ -92,7 +92,7 @@ import org.slf4j.LoggerFactory;
     @NamedQuery(name = "io.dockstore.webservice.core.SourceFile.findSourceFilesForVersion", query = "SELECT sourcefiles FROM Version version INNER JOIN version.sourceFiles as sourcefiles WHERE version.id = :versionId"),
 })
 @SuppressWarnings("checkstyle:magicnumber")
-public class SourceFile implements Comparable<SourceFile>, SharedStringHolder {
+public class SourceFile implements Comparable<SourceFile> {
 
     public static final EnumSet<DescriptorLanguage.FileType> TEST_FILE_TYPES = EnumSet.of(DescriptorLanguage.FileType.CWL_TEST_JSON, DescriptorLanguage.FileType.WDL_TEST_JSON, DescriptorLanguage.FileType.NEXTFLOW_TEST_PARAMS);
     public static final String SHA_TYPE = "SHA-256";
@@ -225,7 +225,7 @@ public class SourceFile implements Comparable<SourceFile>, SharedStringHolder {
     }
 
     public String getContent() {
-        return SharedString.contentOf(content);
+        return SharedString.stringOf(content);
     }
 
     public void setContent(String content) {
@@ -235,9 +235,12 @@ public class SourceFile implements Comparable<SourceFile>, SharedStringHolder {
         }
     }
 
-    @Override
-    public void resolveSharedStrings(UnaryOperator<SharedString> resolver) {
-        content = resolver.apply(content);
+    /**
+     * Replace the content with a persistent SharedString, if it is not one already.
+     * Must be called after the content is set and before this SourceFile is flushed to the database.
+     */
+    public void resolveSharedStrings() {
+        content = SharedStringHelper.resolve(content);
     }
 
     public String getPath() {

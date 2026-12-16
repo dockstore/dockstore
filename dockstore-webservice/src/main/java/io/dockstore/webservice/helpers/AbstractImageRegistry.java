@@ -601,6 +601,8 @@ public abstract class AbstractImageRegistry {
                 LOG.info(tool.getToolPath() + " " + sourceCodeRepoInterface.gitUsername + " : Parsing WDL...");
                 sourceCodeRepoInterface.updateEntryMetadata(tool, DescriptorLanguage.WDL);
             }
+            // The descriptions that were set from the descriptors must be resolved before the next flush.
+            tool.getWorkflowVersions().forEach(Tag::resolveSharedStrings);
 
         }
         List<String> descriptorTypes = tool.calculateDescriptorType();
@@ -770,6 +772,8 @@ public abstract class AbstractImageRegistry {
             SourceFile file = fileDAO.findById(id);
             tag.addSourceFile(file);
         }
+        // The file content that was copied from the new files must be resolved before the next flush.
+        tag.resolveSharedStrings();
 
         // Update the tag with validation information
         tag = validateTagDockerfile(tag, tool.isPrivateAccess());
