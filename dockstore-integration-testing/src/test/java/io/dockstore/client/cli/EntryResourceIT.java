@@ -80,7 +80,7 @@ class EntryResourceIT extends BaseIT {
         // Update the version description to something specific
         final String newDescription = "'Test 1'";
         final long newDescriptionId = testingPostgres.runSelectStatement(String.format(
-            "INSERT INTO sharedstring (id, sha256, content) VALUES (nextval('sharedstring_id_seq'), encode(digest(%1$s, 'sha256'), 'hex'), %1$s) RETURNING id", newDescription), Long.class);
+            "INSERT INTO sharedstring (id, sha256, value) VALUES (nextval('sharedstring_id_seq'), encode(digest(%1$s, 'sha256'), 'hex'), %1$s) RETURNING id", newDescription), Long.class);
         final String updateStatement = String.format("UPDATE version_metadata SET descriptionid=%d WHERE id=%d",
             newDescriptionId, workflowVersionId);
         testingPostgres.runUpdateStatement(updateStatement);
