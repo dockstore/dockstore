@@ -24,6 +24,7 @@ import io.dockstore.common.DescriptorLanguage;
 import io.dockstore.common.Partner;
 import io.dockstore.webservice.CustomWebApplicationException;
 import io.dockstore.webservice.core.Author;
+import io.dockstore.webservice.core.BioWorkflow;
 import io.dockstore.webservice.core.Category;
 import io.dockstore.webservice.core.CategorySummary;
 import io.dockstore.webservice.core.CollectionEntry;
@@ -42,6 +43,7 @@ import io.dockstore.webservice.helpers.EntryVersionHelper;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -558,6 +560,10 @@ public abstract class EntryDAO<T extends Entry> extends AbstractDockstoreDAO<T> 
         final HibernateCriteriaBuilder cb = currentSession().getCriteriaBuilder();
         final JpaCriteriaQuery<T> q = cb.createQuery(typeOfT);
         final Root<T> tRoot = generatePredicate(descriptorLanguage, registry, organization, name, toolname, description, author, checker, cb, q);
+        if (BioWorkflow.class.isAssignableFrom(typeOfT)) {
+            // fetch the parent entry in the same query, otherwise hibernate retrieves it with a separate query per workflow
+            tRoot.fetch("parentEntry", JoinType.LEFT);
+        }
         // order by id
         q.orderBy(cb.asc(tRoot.get("id")));
         TypedQuery<T> query = currentSession().createQuery(q);

@@ -90,17 +90,19 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpStatus;
-import org.hibernate.SessionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -133,7 +135,6 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
     private static PermissionsInterface permissionsInterface;
     private static VersionDAO versionDAO;
     private static WorkflowVersionDAO workflowVersionDAO;
-    private static SessionFactory sessionFactory;
 
     public static void setToolDAO(ToolDAO toolDAO) {
         ToolsApiServiceImpl.toolDAO = toolDAO;
@@ -177,10 +178,6 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
 
     public static void setWorkflowVersionDAO(WorkflowVersionDAO workflowVersionDAO) {
         ToolsApiServiceImpl.workflowVersionDAO = workflowVersionDAO;
-    }
-
-    public static void setSessionFactory(SessionFactory sessionFactory) {
-        ToolsApiServiceImpl.sessionFactory = sessionFactory;
     }
 
     public static void setConfig(DockstoreWebserviceConfiguration config) {
@@ -426,20 +423,45 @@ public class ToolsApiServiceImpl extends ToolsApiService implements Authenticate
             return BAD_DECODE_REGISTRY_RESPONSE;
         }
 
-        List<io.openapi.model.Tool> results = new ArrayList<>();
-
-        for (long entryId: all.stream().map(Entry::getId).toList()) {
-            sessionFactory.getCurrentSession().clear();
-            Entry<?, ?> c = toolDAO.getGenericEntryById(entryId);
-            // if passing, for each container that matches the criteria, convert to standardised format and return
-            // an empty list of versions to convert avoids loading versions at all
-            io.openapi.model.Tool tool = ToolsImplCommon.convertEntryToTool(c, config, false, withVersions ? null : List.of());
-            if (tool != null) {
-                results.add(tool);
-            }
-        }
+        final List<io.openapi.model.Tool> results = convertEntriesToTools(all, withVersions);
 
         return buildPagedResponse(results, numEntries.sum(), offset, offsetInteger, startIndex, actualLimit, value);
+    }
+
+    /**
+     * Convert the specified entries to TRS tools.
+     *
+     * @param entries the entries to convert, which must be attached to the current session, so that hibernate can batch the loading of their associations
+     * @param withVersions whether the tools should include their versions
+     * @return the tools, in the same order as the entries
+     */
+    private List<io.openapi.model.Tool> convertEntriesToTools(List<Entry<?, ?>> entries, boolean withVersions) {
+        final List<Long> entryIds = entries.stream().map(Entry::getId).toList();
+        // retrieve the file types separately, to avoid loading the content of every source file
+        final Map<Long, List<DescriptorLanguage.FileType>> versionIdToFileTypes = withVersions ? fileDAO.findFileTypesByEntryIds(entryIds) : Map.of();
+        // retrieve lightweight versions of the workflow-like entries, to avoid loading the full versions and their descriptions
+        final List<Long> workflowIds = entries.stream().filter(Workflow.class::isInstance).map(Entry::getId).toList();
+        final Map<Long, SortedSet<WorkflowVersion>> workflowIdToVersions = withVersions ? workflowVersionDAO.findTrsVersionsByEntryIds(workflowIds) : Map.of();
+
+        return entries.stream()
+            .map(entry -> ToolsImplCommon.convertEntryToTool(entry, config, false, selectVersionsToConvert(entry, withVersions, workflowIdToVersions), versionIdToFileTypes))
+            .filter(Objects::nonNull)
+            .toList();
+    }
+
+    /**
+     * Determine which versions to convert for the specified entry.
+     * @return the versions to convert, or null to convert all of the versions in the entry's version collection
+     */
+    private static Collection<? extends Version<?>> selectVersionsToConvert(Entry<?, ?> entry, boolean withVersions, Map<Long, SortedSet<WorkflowVersion>> workflowIdToVersions) {
+        if (!withVersions) {
+            // an empty list of versions to convert avoids loading versions at all
+            return List.of();
+        }
+        if (entry instanceof Workflow) {
+            return workflowIdToVersions.getOrDefault(entry.getId(), Collections.emptySortedSet());
+        }
+        return null;
     }
 
     /**

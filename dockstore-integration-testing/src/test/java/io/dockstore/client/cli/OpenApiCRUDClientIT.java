@@ -20,6 +20,7 @@ import static io.openapi.api.impl.ToolClassesApiServiceImpl.COMMAND_LINE_TOOL;
 import static io.openapi.api.impl.ToolClassesApiServiceImpl.WORKFLOW;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,7 +41,9 @@ import io.dockstore.openapi.client.api.Ga4Ghv20Api;
 import io.dockstore.openapi.client.api.HostedApi;
 import io.dockstore.openapi.client.api.MetadataApi;
 import io.dockstore.openapi.client.api.WorkflowsApi;
+import io.dockstore.openapi.client.model.Checksum;
 import io.dockstore.openapi.client.model.DockstoreTool;
+import io.dockstore.openapi.client.model.ImageData;
 import io.dockstore.openapi.client.model.PublishRequest;
 import io.dockstore.openapi.client.model.SourceControlBean;
 import io.dockstore.openapi.client.model.SourceFile;
@@ -50,13 +53,16 @@ import io.dockstore.openapi.client.model.ToolVersion;
 import io.dockstore.openapi.client.model.Workflow;
 import io.dockstore.webservice.DockstoreWebserviceApplication;
 import io.dockstore.webservice.DockstoreWebserviceConfiguration;
+import io.dockstore.webservice.DockstoreWebserviceConfiguration.ExternalConfig;
 import io.dropwizard.testing.DropwizardTestSupport;
 import io.dropwizard.testing.ResourceHelpers;
 import io.openapi.model.DescriptorType;
 import java.io.File;
 import java.io.IOException;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import org.apache.commons.configuration2.INIConfiguration;
@@ -322,6 +328,170 @@ class OpenApiCRUDClientIT extends BaseIT {
         }
         // GET /tools shares the same start index calculation, so check the overflow case there too
         assertTrue(ga4Ghv20Api.toolsGet(null, null, null, null, null, null, null, null, null, null, null, null, null, String.valueOf(Integer.MAX_VALUE), 2).isEmpty());
+    }
+
+    /**
+     * Tests that GET /tools returns the correct value in every field of the tools and their versions, for a workflow (with a checker)
+     * and a tool, and that the result is consistent with GET /tools/{id}, which converts each entry via a different code path.
+     * The workflow's versions are set up so that each field is populated on at least one version: one is hidden (and should be absent),
+     * one has authors and is verified, one is frozen and has an image, and one has none of these.
+     */
+    @Test
+    void testToolsGetFields() throws IOException {
+        final ApiClient webClient = getOpenAPIWebClient(ADMIN_USERNAME, testingPostgres);
+        final HostedApi hostedApi = new HostedApi(webClient);
+        final WorkflowsApi workflowsApi = new WorkflowsApi(webClient);
+
+        // create a workflow with four versions, a workflow to use as its checker, and a tool with one version
+        final Workflow workflow = hostedApi.createHostedWorkflow(null, "fieldsWorkflow", DescriptorLanguage.CWL.getShortName(), null, null);
+        final Workflow checker = hostedApi.createHostedWorkflow(null, "fieldsChecker", DescriptorLanguage.CWL.getShortName(), null, null);
+        for (int i = 0; i < 4; i++) {
+            hostedApi.editHostedWorkflow(List.of(createSourceFile(SourceFile.TypeEnum.DOCKSTORE_CWL, "/Dockstore.cwl", "class: Workflow\ncwlVersion: v1.0\n# version " + i)), workflow.getId());
+        }
+        hostedApi.editHostedWorkflow(List.of(createSourceFile(SourceFile.TypeEnum.DOCKSTORE_CWL, "/Dockstore.cwl", "class: Workflow\ncwlVersion: v1.0")), checker.getId());
+        final DockstoreTool tool = hostedApi.createHostedTool(Registry.QUAY_IO.getDockerPath().toLowerCase(), "fieldsTool", DescriptorType.CWL.toString(), "coolNamespace", null);
+        final String toolContent = FileUtils.readFileToString(new File(ResourceHelpers.resourceFilePath("tar-param.cwl")), StandardCharsets.UTF_8);
+        hostedApi.editHostedTool(List.of(createSourceFile(SourceFile.TypeEnum.DOCKSTORE_CWL, "/Dockstore.cwl", toolContent),
+            createSourceFile(SourceFile.TypeEnum.DOCKERFILE, "/Dockerfile", "FROM ubuntu:latest")), tool.getId());
+        workflowsApi.publish1(workflow.getId(), CommonTestUtilities.createOpenAPIPublishRequest(true));
+        workflowsApi.publish1(checker.getId(), CommonTestUtilities.createOpenAPIPublishRequest(true));
+        new ContainersApi(webClient).publish(tool.getId(), CommonTestUtilities.createOpenAPIPublishRequest(true));
+
+        // adjust the database, to populate the fields that the hosted endpoints do not set, and to make the dates predictable
+        final String versionId = "(select id from workflowversion where parentid = " + workflow.getId() + " and name = '%s')";
+        for (int i = 1; i <= 4; i++) {
+            testingPostgres.runUpdateStatement("update workflowversion set lastmodified = '2020-01-0" + i + " 01:02:03' where id = " + versionId.formatted(i));
+        }
+        testingPostgres.runUpdateStatement("update version_metadata set hidden = true where id = " + versionId.formatted(1));
+        testingPostgres.runUpdateStatement("insert into author (name, versionid) values ('Author One', " + versionId.formatted(2) + "), ('Author Two', " + versionId.formatted(2) + ")");
+        testingPostgres.runUpdateStatement("update version_metadata set verified = true, verifiedsource = '[\"tester one\",\"tester two\"]' where id = " + versionId.formatted(2));
+        testingPostgres.runUpdateStatement("insert into image (checksums, repository, tag, imageregistry, specifier, size, imageupdatedate) values ('sha256:abc123', 'fieldsorg/fieldsimage', 'v1', 'QUAY_IO', 'TAG', 123, '2021-02-03T04:05:06Z')");
+        testingPostgres.runUpdateStatement("insert into entry_version_image (versionid, imageid) values (" + versionId.formatted(3) + ", (select max(id) from image))");
+        testingPostgres.runUpdateStatement("update workflowversion set frozen = true where id = " + versionId.formatted(3));
+        testingPostgres.runUpdateStatement("update workflow set description = 'A workflow description', lastupdated = '2020-02-03 04:05:06', actualdefaultversion = " + versionId.formatted(2) + " where id = " + workflow.getId());
+        testingPostgres.runUpdateStatement("insert into entry_alias (id, alias) values (" + workflow.getId() + ", 'fields-alias')");
+        testingPostgres.runUpdateStatement("update workflow set ischecker = true where id = " + checker.getId());
+        testingPostgres.runUpdateStatement("update workflow set checkerid = " + checker.getId() + " where id = " + workflow.getId());
+        testingPostgres.runUpdateStatement("update tool set description = 'A tool description', lastupdated = '2020-03-04 05:06:07' where id = " + tool.getId());
+
+        // calculate the base URL of the TRS tools, which uses the externally configured host
+        final ExternalConfig externalConfig = BaseIT.SUPPORT.getConfiguration().getExternalConfig();
+        final String baseUrl = externalConfig.getScheme() + "://" + externalConfig.getHostname() + ":" + externalConfig.getPort() + externalConfig.getBasePath() + "ga4gh/trs/v2/tools/";
+
+        // TRS is public, so use an anonymous client
+        final Ga4Ghv20Api ga4Ghv20Api = new Ga4Ghv20Api(getAnonymousOpenAPIWebClient());
+        final List<Tool> listedTools = ga4Ghv20Api.toolsGet(null, null, null, null, null, null, null, null, null, null, null, null, true, null, 100);
+
+        // check every field of the workflow and its versions, which should be ordered by descending modification date, less the hidden version
+        final String workflowId = "#workflow/" + workflow.getFullWorkflowPath();
+        final String workflowUrl = baseUrl + URLEncoder.encode(workflowId, StandardCharsets.UTF_8);
+        final ImageData expectedImage = new ImageData().registryHost("quay.io").imageName("quay.io/fieldsorg/fieldsimage:v1").size(123L).updated("2021-02-03T04:05:06Z")
+            .imageType(ImageData.ImageTypeEnum.DOCKER).checksum(List.of(new Checksum().type("sha-256").checksum("abc123")));
+        final List<String> expectedAuthors = List.of("Author One", "Author Two");
+        final Tool expectedWorkflow = new Tool()
+            .id(workflowId)
+            .url(workflowUrl)
+            .organization(workflow.getOrganization())
+            .name(workflow.getRepository())
+            .toolclass(new ToolClass().id("1").name(WORKFLOW).description(WORKFLOW))
+            .description("A workflow description")
+            .aliases(List.of("fields-alias"))
+            .checkerUrl(baseUrl + URLEncoder.encode("#workflow/" + checker.getFullWorkflowPath(), StandardCharsets.UTF_8))
+            .hasChecker(true)
+            .metaVersion("2020-02-03 04:05:06.0")
+            .versions(List.of(
+                // neither the version nor the default version has authors, is not frozen, and is not verified
+                createExpectedWorkflowVersion(workflowId, workflowUrl, "4").author(expectedAuthors).metaVersion("2020-01-04 01:02:03.0"),
+                // the version has no authors, so it has the authors of the default version, and is frozen, so it has images
+                createExpectedWorkflowVersion(workflowId, workflowUrl, "3").author(expectedAuthors).metaVersion("2020-01-03 01:02:03.0").isProduction(true).images(List.of(expectedImage)),
+                // the version has authors and is verified
+                createExpectedWorkflowVersion(workflowId, workflowUrl, "2").author(expectedAuthors).metaVersion("2020-01-02 01:02:03.0").verified(true).verifiedSource(List.of("tester one", "tester two"))));
+        assertEquals(expectedWorkflow, normalizeTool(findTool(listedTools, workflowId)));
+
+        // check every field of the tool and its version
+        final String toolId = tool.getToolPath();
+        final String toolUrl = baseUrl + URLEncoder.encode(toolId, StandardCharsets.UTF_8);
+        final Tool listedTool = findTool(listedTools, toolId);
+        // a hosted tool has a placeholder image that is stamped with the current time
+        assertEquals(1, listedTool.getVersions().get(0).getImages().size());
+        assertNotNull(listedTool.getVersions().get(0).getImages().get(0).getUpdated());
+        final Tool expectedTool = new Tool()
+            .id(toolId)
+            .url(toolUrl)
+            .organization("coolNamespace")
+            .name("fieldsTool")
+            .toolclass(new ToolClass().id("0").name(COMMAND_LINE_TOOL).description(COMMAND_LINE_TOOL))
+            .description("A tool description")
+            .aliases(List.of())
+            .checkerUrl("")
+            .hasChecker(false)
+            .metaVersion("2020-03-04 05:06:07.0")
+            .versions(List.of(
+                createExpectedWorkflowVersion(toolId, toolUrl, "1").containerfile(true).metaVersion(String.valueOf(new Date(0)))
+                    .images(List.of(new ImageData().registryHost("quay.io").imageName("quay.io/coolNamespace/fieldsTool").size(0L).imageType(ImageData.ImageTypeEnum.DOCKER).checksum(List.of())))));
+        assertEquals(expectedTool, clearImageUpdates(normalizeTool(listedTool)));
+
+        // the checker should also be listed
+        assertEquals(1, findTool(listedTools, "#workflow/" + checker.getFullWorkflowPath()).getVersions().size());
+
+        // every listed tool should be the same as the tool retrieved individually, and the same less its versions when versions are excluded
+        final List<Tool> listedToolsWithoutVersions = ga4Ghv20Api.toolsGet(null, null, null, null, null, null, null, null, null, null, null, null, false, null, 100);
+        assertEquals(listedTools.size(), listedToolsWithoutVersions.size());
+        for (int i = 0; i < listedTools.size(); i++) {
+            final Tool listed = clearImageUpdates(normalizeTool(listedTools.get(i)));
+            assertEquals(clearImageUpdates(normalizeTool(ga4Ghv20Api.toolsIdGet(listed.getId(), true))), listed);
+            assertEquals(listed.versions(List.of()), normalizeTool(listedToolsWithoutVersions.get(i)));
+        }
+    }
+
+    private static SourceFile createSourceFile(SourceFile.TypeEnum type, String path, String content) {
+        final SourceFile sourceFile = new SourceFile();
+        sourceFile.setType(type);
+        sourceFile.setPath(path);
+        sourceFile.setAbsolutePath(path);
+        sourceFile.setContent(content);
+        return sourceFile;
+    }
+
+    /**
+     * Creates the TRS version that is expected for a CWL version that has no authors or images, and is not frozen or verified.
+     */
+    private static ToolVersion createExpectedWorkflowVersion(String toolId, String toolUrl, String name) {
+        return new ToolVersion()
+            .id(toolId + ":" + name)
+            .url(toolUrl + "/versions/" + name)
+            .name(name)
+            .author(List.of())
+            .description("")
+            .descriptorType(List.of(ToolVersion.DescriptorTypeEnum.CWL))
+            .descriptorTypeVersion(Map.of("CWL", List.of("v1.0")))
+            .containerfile(false)
+            .images(List.of())
+            .includedApps(List.of())
+            .isProduction(false)
+            .signed(false)
+            .verified(false)
+            .verifiedSource(List.of());
+    }
+
+    private static Tool findTool(List<Tool> tools, String id) {
+        return tools.stream().filter(tool -> id.equals(tool.getId())).findFirst().orElseThrow(() -> new AssertionError("could not find tool " + id));
+    }
+
+    /**
+     * Sorts the authors of each version of the specified tool, because they are stored as an unordered set.
+     */
+    private static Tool normalizeTool(Tool tool) {
+        tool.getVersions().forEach(version -> version.setAuthor(version.getAuthor().stream().sorted().toList()));
+        return tool;
+    }
+
+    /**
+     * Clears the update time of each image of the specified tool, because it is the current time for the placeholder image of a hosted tool.
+     */
+    private static Tool clearImageUpdates(Tool tool) {
+        tool.getVersions().forEach(version -> version.getImages().forEach(image -> image.setUpdated(null)));
+        return tool;
     }
 
     @Test

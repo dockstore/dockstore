@@ -130,6 +130,19 @@ public final class ToolsImplCommon {
      */
     public static Tool convertEntryToTool(Entry<?, ?> container, DockstoreWebserviceConfiguration config, boolean showHiddenTags,
         Collection<? extends Version<?>> versionsToConvert) {
+        return convertEntryToTool(container, config, showHiddenTags, versionsToConvert, null);
+    }
+
+    /**
+     * Convert our Tool object to a standard Tool format
+     *
+     * @param container our data object
+     * @param versionsToConvert if not null, convert only these versions (e.g. a page of versions) rather than all of the container's versions
+     * @param versionIdToFileTypes if not null, a map from version id to the types of the version's source files, used instead of loading the source files
+     * @return standardised data object
+     */
+    public static Tool convertEntryToTool(Entry<?, ?> container, DockstoreWebserviceConfiguration config, boolean showHiddenTags,
+        Collection<? extends Version<?>> versionsToConvert, Map<Long, List<FileType>> versionIdToFileTypes) {
         String newID = getNewId(container);
         boolean isDockstoreTool;
         String url = getUrlFromId(config, newID);
@@ -224,13 +237,15 @@ public final class ToolsImplCommon {
             }
             toolVersion.setId(tool.getId() + ":" + version.getName());
 
-            final Set<SourceFile> sourceFiles = version.getSourceFiles();
-            for (SourceFile file : sourceFiles) {
-                Optional<DescriptorType> descriptorType = getDescriptorTypeFromFileType(file.getType());
+            final List<FileType> fileTypes = versionIdToFileTypes != null
+                ? versionIdToFileTypes.getOrDefault(version.getId(), List.of())
+                : version.getSourceFiles().stream().map(SourceFile::getType).toList();
+            for (FileType fileType : fileTypes) {
+                Optional<DescriptorType> descriptorType = getDescriptorTypeFromFileType(fileType);
                 if (descriptorType.isPresent()) {
                     toolVersion.addDescriptorTypeItem(descriptorType.get());
                 } else {
-                    if (file.getType() == FileType.DOCKERFILE) {
+                    if (fileType == FileType.DOCKERFILE) {
                         toolVersion.setContainerfile(true);
                     }
                     // Unhandled file type is apparently ignored

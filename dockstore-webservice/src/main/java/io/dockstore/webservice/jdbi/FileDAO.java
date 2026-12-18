@@ -16,9 +16,17 @@
 
 package io.dockstore.webservice.jdbi;
 
+import io.dockstore.common.DescriptorLanguage.FileType;
 import io.dockstore.webservice.core.SourceFile;
+import io.dockstore.webservice.core.database.VersionFileType;
 import io.dropwizard.hibernate.AbstractDAO;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import org.hibernate.SessionFactory;
 
 /**
@@ -39,5 +47,26 @@ public class FileDAO extends AbstractDAO<SourceFile> {
 
     public List<SourceFile> findSourceFilesByVersion(Long versionId) {
         return list(namedTypedQuery("io.dockstore.webservice.core.SourceFile.findSourceFilesForVersion").setParameter("versionId", versionId));
+    }
+
+    /**
+     * Find the types of the source files of each version of the specified entries, without loading the source files and their content.
+     * @return a map from version id to the types of the version's source files; a version with no source files is absent
+     */
+    public Map<Long, List<FileType>> findFileTypesByEntryIds(Collection<Long> entryIds) {
+        if (entryIds.isEmpty()) {
+            return Map.of();
+        }
+        final List<VersionFileType> rows = currentSession().createNamedQuery("io.dockstore.webservice.core.SourceFile.findFileTypesByEntryIds", VersionFileType.class)
+            .setParameterList("entryIds", entryIds).list();
+        // Mimic Version.getSourceFiles(), which is sorted by absolute path and retains only one of the source files that share an absolute path.
+        // The rows are ordered by source file id, so the oldest of the source files that share an absolute path is retained.
+        final Map<Long, SortedMap<String, FileType>> versionIdToPathToType = new HashMap<>();
+        for (VersionFileType row : rows) {
+            versionIdToPathToType.computeIfAbsent(row.versionId(), id -> new TreeMap<>()).putIfAbsent(row.absolutePath(), row.type());
+        }
+        final Map<Long, List<FileType>> versionIdToFileTypes = new HashMap<>();
+        versionIdToPathToType.forEach((versionId, pathToType) -> versionIdToFileTypes.put(versionId, new ArrayList<>(pathToType.values())));
+        return versionIdToFileTypes;
     }
 }
