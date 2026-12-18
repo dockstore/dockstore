@@ -288,11 +288,17 @@
         </dependency>
 
 
-        <!-- these are old for supporting CrossOriginFilter deprecation https://github.com/wiremock/wiremock/issues/3018 -->
+        <!-- CrossOriginFilter is deprecated in Jetty 12, see https://github.com/wiremock/wiremock/issues/3018 -->
         <dependency>
-            <groupId>org.eclipse.jetty</groupId>
-            <artifactId>jetty-servlets</artifactId>
-            <version>11.0.25</version>
+            <groupId>org.eclipse.jetty.ee10</groupId>
+            <artifactId>jetty-ee10-servlets</artifactId>
+            <exclusions>
+                <!-- provided-scope dependency that is not needed for CrossOriginFilter -->
+                <exclusion>
+                    <groupId>org.eclipse.jetty.ee10</groupId>
+                    <artifactId>jetty-ee10-webapp</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
 
